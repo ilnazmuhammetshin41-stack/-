@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 final class Sabantuy {
 
 	/** Первый Сабантуй через (тики). */
-	static final int FIRST_DELAY = 20 * 60 * 3;
+	static final int FIRST_DELAY = 20 * 60 * 2;
 	/** Дальше раз в (тики). */
 	static final int REPEAT = 20 * 60 * 5;
 	/** После проигрыша следующая попытка через (тики). */

@@ -519,7 +519,7 @@ public class ChaosMod implements ModInitializer {
 				announce(p, "ФЕЙЕРВЕРК-ВЕЧЕРИНКА!", "все смотрят на тебя");
 				fireworkParty(level, pos, 16);
 				Fx.soundTo(p, "minecraft:music_disc.pigstep", 0.5, 1);
-				later(20 * 10, () -> run(level, p.position(), "stopsound " + who + " record minecraft:music_disc.pigstep"));
+				later(20 * 10, () -> run(level, p.position(), "stopsound " + who + " master minecraft:music_disc.pigstep"));
 			}
 			// ---------- Подарки ----------
 			case 15 -> {
