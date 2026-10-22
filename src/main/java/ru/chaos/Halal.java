@@ -46,16 +46,16 @@ final class Halal {
 
 	private static final String[][] FOOD = {
 			// предмет, название, описание, сытость, насыщение
-			{"pumpkin_pie", "Эчпочмак", "Треугольник счастья. Әни пекла.", "10", "14"},
-			{"cookie", "Чак-чак", "Мёд, тесто и любовь", "6", "10"},
-			{"bread", "Губадия", "Праздничный пирог. Без харама.", "10", "12"},
-			{"baked_potato", "Бәлеш", "Большой и горячий", "12", "14"}
+			{"pumpkin_pie", "Эчпочмак", "Треугольник счастья. Әни пекла.", "10", "14", "echpochmak"},
+			{"cookie", "Чак-чак", "Мёд, тесто и любовь", "6", "10", "chak_chak"},
+			{"bread", "Губадия", "Праздничный пирог. Без харама.", "10", "12", "gubadia"},
+			{"baked_potato", "Бәлеш", "Большой и горячий", "12", "14", "balesh"}
 	};
 
 	/** Компоненты еды для give: minecraft:pumpkin_pie[...] */
 	static String foodGive(int i) {
 		String[] f = FOOD[i % FOOD.length];
-		return "minecraft:" + f[0] + "[custom_name=" + Fx.colored(f[1], "gold", true).replace("}", ",italic:false}")
+		return "minecraft:" + f[0] + "[item_model=\"chaosmod:" + f[5] + "\",custom_name=" + Fx.colored(f[1], "gold", true).replace("}", ",italic:false}")
 				+ ",lore=[" + Fx.colored(f[2], "gray", false).replace("}", ",italic:false}") + "]"
 				+ ",food={nutrition:" + f[3] + ",saturation:" + f[4] + "f}]";
 	}
@@ -64,6 +64,7 @@ final class Halal {
 	static String food(int i) {
 		String[] f = FOOD[i % FOOD.length];
 		return "{id:\"minecraft:" + f[0] + "\",count:1,components:{"
+				+ "\"minecraft:item_model\":\"chaosmod:" + f[5] + "\","
 				+ "\"minecraft:custom_name\":" + Fx.colored(f[1], "gold", true).replace("}", ",italic:false}") + ","
 				+ "\"minecraft:lore\":[" + Fx.colored(f[2], "gray", false).replace("}", ",italic:false}") + "],"
 				+ "\"minecraft:food\":{nutrition:" + f[3] + ",saturation:" + f[4] + "f}}}";
@@ -144,12 +145,7 @@ final class Halal {
 		Fx.good(sp);
 		ChaosMod.fireworkParty(level, sp.position(), 6);
 		Voice.say(level, sp.position(), "halal", "Комиссия по халялю", "§a", "Хәләл! Сертификат выдан.");
-		ChaosMod.run(level, sp.position(), "give " + sp.getStringUUID() + " minecraft:paper[custom_name="
-				+ "{text:\"Сертификат Хәләл ✓\",color:\"green\",bold:true,italic:false},lore=["
-				+ "{text:\"Выдан: " + Fx.esc(sp.getName().getString()) + "\",color:\"gray\",italic:false},"
-				+ "{text:\"Забито по канону: " + kills + "\",color:\"gray\",italic:false},"
-				+ "{text:\"Печать: Комиссия Сабантуя\",color:\"gold\",italic:false}],"
-				+ "enchantment_glint_override=true] 1");
+		ChaosMod.run(level, sp.position(), "give " + sp.getStringUUID() + " " + Kit.certificate(sp.getName().getString(), kills) + " 1");
 		giveFood(sp, ThreadLocalRandom.current().nextInt(4), 3);
 		ChaosMod.run(level, sp.position(), "effect give " + sp.getStringUUID() + " luck 600 1 true");
 	}

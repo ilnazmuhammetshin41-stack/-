@@ -281,7 +281,7 @@ final class Sabantuy {
 				BlockPos t = c.target;
 				ChaosMod.run(level, Vec3.atCenterOf(t), "setblock " + t.getX() + " " + t.getY() + " " + t.getZ() + " minecraft:decorated_pot keep");
 				ChaosMod.run(level, c.start, "effect give " + who + " blindness " + c.kind.seconds + " 0 true");
-				ChaosMod.run(level, c.start, "give " + who + " minecraft:stick[custom_name={text:\"Палка Сабантуя\",color:\"gold\",italic:false}] 1");
+				ChaosMod.run(level, c.start, "give " + who + " " + Kit.stick() + " 1");
 			}
 			case POLE -> {
 				BlockPos t = c.target;

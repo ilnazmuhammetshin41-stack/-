@@ -52,6 +52,11 @@ final class Gear {
 		return "custom_name={text:\"" + Fx.esc(text) + "\",color:\"" + color + "\",bold:true,italic:false}";
 	}
 
+	/** Своя текстура предмета из ресурсов мода (assets/chaosmod/items). */
+	static String model(String id) {
+		return "item_model=\"chaosmod:" + id + "\"";
+	}
+
 	private static String lore(String... lines) {
 		StringBuilder sb = new StringBuilder("lore=[");
 		for (int i = 0; i < lines.length; i++) {
@@ -86,11 +91,11 @@ final class Gear {
 	private static final List<Prize> PRIZES = new ArrayList<>();
 
 	static {
-		PRIZES.add(new Prize(PICKAXE, "minecraft:netherite_pickaxe[" + name(PICKAXE, "aqua") + ","
+		PRIZES.add(new Prize(PICKAXE, "minecraft:netherite_pickaxe[" + model("pickaxe_alyp") + "," + name(PICKAXE, "aqua") + ","
 				+ lore("Кирка великана Алыпа.", "Копает как экскаватор, удачи III.", "Сила: скорость V, бесконечная прочность")
 				+ ",enchantments={efficiency:5,fortune:3},unbreakable={},enchantment_glint_override=true]",
 				new String[] {"копает почти мгновенно", "удача III на алмазы", "никогда не ломается"}));
-		PRIZES.add(new Prize(TUBETEY, "minecraft:leather_helmet[" + name(TUBETEY, "gold") + ","
+		PRIZES.add(new Prize(TUBETEY, "minecraft:leather_helmet[" + model("tubetey") + "," + name(TUBETEY, "gold") + ","
 				+ lore("Тюбетейка деда. Видит сквозь камень.", "Ночное зрение, дыхание под водой, +2 сердца",
 						"Сила: подсвечивает алмазы и древние обломки рядом. Команда /yul")
 				+ ",dyed_color=1993264,unbreakable={},enchantment_glint_override=true,"
@@ -99,12 +104,12 @@ final class Gear {
 						attr("oxygen_bonus", 3, "add_value", "head", "tubetey_air")) + "]",
 				new String[] {"ночное зрение и дыхание под водой", "+2 сердечка", "подсвечивает алмазы сквозь стены",
 						"команда /yul показывает путь к крепости/порталу"}));
-		PRIZES.add(new Prize(SABLE, "minecraft:netherite_sword[" + name(SABLE, "red") + ","
+		PRIZES.add(new Prize(SABLE, "minecraft:netherite_sword[" + model("sable_batyr") + "," + name(SABLE, "red") + ","
 				+ lore("Сабля победителя Сабантуя.", "Сила: острота V, огонь II, добыча III")
 				+ ",enchantments={sharpness:5,fire_aspect:2,looting:3,sweeping_edge:3},unbreakable={},"
 				+ "enchantment_glint_override=true]",
 				new String[] {"острота V, огонь, добыча III", "никогда не ломается"}));
-		PRIZES.add(new Prize(CHABATA, "minecraft:leather_boots[" + name(CHABATA, "yellow") + ","
+		PRIZES.add(new Prize(CHABATA, "minecraft:leather_boots[" + model("chabata") + "," + name(CHABATA, "yellow") + ","
 				+ lore("Плетёные лапти. Лёгкие как ветер.", "Сила: нет урона от падения, скорость, автоподъём на блоки")
 				+ ",dyed_color=13148256,unbreakable={},enchantment_glint_override=true,"
 				+ "enchantments={protection:4,feather_falling:4,depth_strider:3,soul_speed:3},"
@@ -112,13 +117,13 @@ final class Gear {
 						attr("movement_speed", 0.3, "add_multiplied_base", "feet", "chabata_speed"),
 						attr("step_height", 0.6, "add_value", "feet", "chabata_step")) + "]",
 				new String[] {"никакого урона от падения", "+30% скорости", "сам запрыгивает на блоки"}));
-		PRIZES.add(new Prize(KAMZUL, "minecraft:leather_chestplate[" + name(KAMZUL, "dark_red") + ","
+		PRIZES.add(new Prize(KAMZUL, "minecraft:leather_chestplate[" + model("kamzul") + "," + name(KAMZUL, "dark_red") + ","
 				+ lore("Расшитый камзул батыра.", "+5 сердец, регенерация, сопротивление урону")
 				+ ",dyed_color=9116186,unbreakable={},enchantment_glint_override=true,"
 				+ "enchantments={protection:4,thorns:3},"
 				+ armorAttrs("chest", "kamzul", 9, attr("max_health", 10, "add_value", "chest", "kamzul_hp")) + "]",
 				new String[] {"+5 сердечек", "постоянная регенерация", "сопротивление урону"}));
-		PRIZES.add(new Prize(CHALBAR, "minecraft:leather_leggings[" + name(CHALBAR, "blue") + ","
+		PRIZES.add(new Prize(CHALBAR, "minecraft:leather_leggings[" + model("chalbar") + "," + name(CHALBAR, "blue") + ","
 				+ lore("Штаны богатыря. Огонь их боится.", "Сила: не горишь в лаве и огне")
 				+ ",dyed_color=1714795,unbreakable={},enchantment_glint_override=true,"
 				+ "enchantments={fire_protection:4,swift_sneak:3},"
@@ -130,7 +135,7 @@ final class Gear {
 				+ ",base_color=\"green\",banner_patterns=[{pattern:\"minecraft:half_horizontal_bottom\",color:\"red\"},"
 				+ "{pattern:\"minecraft:stripe_middle\",color:\"white\"}],unbreakable={},enchantment_glint_override=true]",
 				new String[] {"в левой руке: +4 жёлтых сердца", "никогда не ломается"}));
-		PRIZES.add(new Prize(BOW, "minecraft:bow[" + name(BOW, "dark_green") + ","
+		PRIZES.add(new Prize(BOW, "minecraft:bow[" + model("bow_shurale") + "," + name(BOW, "dark_green") + ","
 				+ lore("Лук лесного духа Шүрәле.", "Сила: бесконечные огненные стрелы, мощь V")
 				+ ",enchantments={power:5,punch:2,flame:1,infinity:1},unbreakable={},enchantment_glint_override=true]",
 				new String[] {"мощь V, огненные стрелы", "бесконечность (нужна 1 стрела)"}));
@@ -210,6 +215,15 @@ final class Gear {
 				Voice.say(level, p.position(), "afarin", "Ведущий Сабантуя", "§a", "Афәрин! Сабантуй окончен, иди к дракону!");
 			});
 		}
+	}
+
+	/** Все строки предметов для автотеста сборки. */
+	static List<String> testItems() {
+		List<String> l = new ArrayList<>();
+		for (Prize prize : PRIZES) {
+			l.add(prize.give());
+		}
+		return l;
 	}
 
 	/** Выдать весь сет и набор сразу (для теста: /sabantuy gear). */

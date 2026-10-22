@@ -8,6 +8,10 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
+import org.slf4j.Logger;
+
+import com.mojang.logging.LogUtils;
+
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
@@ -72,6 +76,7 @@ public class ChaosMod implements ModInitializer {
 		Halal.register();
 		Sabantuy.register();
 		Gear.register();
+		Selftest.register();
 		Dragon.register();
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			TASKS.clear();
@@ -172,12 +177,39 @@ public class ChaosMod implements ModInitializer {
 
 	// ====== Хелперы ======
 
+	static final Logger LOGGER = LogUtils.getLogger();
+
+	/** Источник команд мода: успехи молчат, а ошибки пишутся в лог (раньше они пропадали без следа). */
+	private static CommandSource quiet(String command) {
+		return new CommandSource() {
+			@Override
+			public void sendSystemMessage(Component message) {
+				LOGGER.warn("[chaosmod] команда не сработала: {} -> {}", command, message.getString());
+			}
+
+			@Override
+			public boolean acceptsSuccess() {
+				return false;
+			}
+
+			@Override
+			public boolean acceptsFailure() {
+				return true;
+			}
+
+			@Override
+			public boolean shouldInformAdmins() {
+				return false;
+			}
+		};
+	}
+
 	static void run(ServerLevel level, Vec3 pos, String command) {
 		MinecraftServer server = level.getServer();
 		CommandSourceStack src = server.createCommandSourceStack()
+				.withSource(quiet(command))
 				.withLevel(level)
-				.withPosition(pos)
-				.withSuppressedOutput();
+				.withPosition(pos);
 		server.getCommands().performPrefixedCommand(src, command);
 	}
 
@@ -578,8 +610,7 @@ public class ChaosMod implements ModInitializer {
 			case 21 -> {
 				announce(p, "МЕЧ ХАОСА!", "острота V, добыча III");
 				Fx.good(p);
-				run(level, pos, "give " + who + " minecraft:diamond_sword[enchantments={sharpness:5,looting:3,unbreaking:3},"
-						+ "custom_name={text:\"Меч Хаоса\",color:\"light_purple\",italic:false}] 1");
+				run(level, pos, "give " + who + " " + Kit.sword() + " 1");
 			}
 			case 22 -> {
 				announce(p, "ВЕЗУНЧИК!", "изумруды и удача");

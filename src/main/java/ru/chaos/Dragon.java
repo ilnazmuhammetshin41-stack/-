@@ -90,10 +90,7 @@ final class Dragon {
 				Fx.soundTo(p, "chaosmod:music.cult_dance", 1, 1);
 				Fx.good(p);
 				ChaosMod.fireworkParty(level, p.position(), 16);
-				ChaosMod.run(level, p.position(), "give " + who + " minecraft:cooked_chicken[custom_name="
-						+ "{text:\"Хәләл дракон\",color:\"light_purple\",bold:true,italic:false},lore=["
-						+ "{text:\"Дракон — это птица. Птица — это хәләл.\",color:\"gray\",italic:false}],"
-						+ "food={nutrition:20,saturation:20f},enchantment_glint_override=true] 16");
+				ChaosMod.run(level, p.position(), "give " + who + " " + Kit.dragonChicken() + " 16");
 				Halal.giveFood(p, 0, 8);
 				p.sendSystemMessage(net.minecraft.network.chat.Component.literal(
 						"§6§l✦ МАЙНКРАФТ ПРОЙДЕН! ✦ §r§fДракон оказался птицей, а птица — хәләл. Сәлам туганнарга!"));
