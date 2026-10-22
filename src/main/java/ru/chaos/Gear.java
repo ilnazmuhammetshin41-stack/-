@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -40,7 +41,6 @@ final class Gear {
 	/** Как часто «Дух предков» может спасти от смерти (тики). */
 	static final int REVIVE_COOLDOWN = 20 * 60 * 4;
 
-	private static final String TAG_PREFIX = "chaos_prize_";
 	private static final Map<UUID, Long> REVIVED_AT = new HashMap<>();
 	private static final Map<UUID, Boolean> HAD_FULL_SET = new HashMap<>();
 
@@ -136,89 +136,92 @@ final class Gear {
 				new String[] {"мощь V, огненные стрелы", "бесконечность (нужна 1 стрела)"}));
 	}
 
-	/** Сколько наборов для прохождения выдаётся после сета. */
-	static final int LOOT_PACKS = 5;
+	/** Сколько этапов (выигранных игр Сабантуя) нужно, чтобы получить всё. Предметов по 2 на этап. */
+	static final int STAGES = 4;
 
-	/** Всего призов Сабантуя: сет + наборы. После этого Сабантуй заканчивается. */
-	static int totalPrizes() {
-		return PRIZES.size() + LOOT_PACKS;
-	}
+	private static final String WON_PREFIX = "chaos_won_";
 
-	/** Игрок получил всё: Сабантуй для него больше не запускается сам. */
-	static boolean allDone(ServerPlayer p) {
-		return prizesTaken(p) >= totalPrizes();
-	}
-
-	/** Сколько призов игрок уже получил (хранится в тегах игрока, переживает перезапуск). */
-	static int prizesTaken(ServerPlayer p) {
+	/** Сколько игр Сабантуя игрок уже выиграл (хранится в тегах игрока, переживает перезапуск). */
+	static int wonCount(ServerPlayer p) {
 		int n = 0;
-		while (p.entityTags().contains(TAG_PREFIX + n)) {
-			n++;
+		for (String t : p.entityTags()) {
+			if (t.startsWith(WON_PREFIX)) {
+				n++;
+			}
 		}
 		return n;
 	}
 
-	/** Выдать следующий приз по порядку. Когда сет собран — полезные наборы для прохождения. */
-	static void giveNext(ServerPlayer p) {
-		int n = prizesTaken(p);
-		p.addTag(TAG_PREFIX + n);
+	static boolean hasWon(ServerPlayer p, String game) {
+		return p.entityTags().contains(WON_PREFIX + game);
+	}
+
+	static void markWon(ServerPlayer p, String game) {
+		p.addTag(WON_PREFIX + game);
+	}
+
+	/** Игрок получил всё: Сабантуй для него больше не запускается сам. */
+	static boolean allDone(ServerPlayer p) {
+		return wonCount(p) >= STAGES;
+	}
+
+	/** Сбросить прогресс Сабантуя (для тестов). */
+	static void reset(ServerPlayer p) {
+		for (String t : new ArrayList<>(p.entityTags())) {
+			if (t.startsWith(WON_PREFIX)) {
+				p.removeTag(t);
+			}
+		}
+	}
+
+	/** Выдать призы этапа: два предмета сета, а на последнем этапе ещё обсидиан и огниво. */
+	static void giveStage(ServerPlayer p, int stage) {
 		ServerLevel level = (ServerLevel) p.level();
 		String who = p.getStringUUID();
-		if (n < PRIZES.size()) {
-			Prize prize = PRIZES.get(n);
+		int per = PRIZES.size() / STAGES;
+		boolean last = stage >= STAGES - 1;
+		ChaosMod.announce(p, last ? "ПОСЛЕДНИЕ ПРИЗЫ!" : "ПРИЗЫ САБАНТУЯ!", "этап " + (stage + 1) + " из " + STAGES);
+		for (int i = stage * per; i < (stage + 1) * per && i < PRIZES.size(); i++) {
+			Prize prize = PRIZES.get(i);
 			ChaosMod.run(level, p.position(), "give " + who + " " + prize.give() + " 1");
 			if (prize.title().equals(BOW)) {
 				ChaosMod.run(level, p.position(), "give " + who + " minecraft:arrow 1");
 			}
-			ChaosMod.announce(p, prize.title().toUpperCase(), "божественный приз Сабантуя (" + (n + 1) + "/" + PRIZES.size() + ")");
-			p.sendSystemMessage(net.minecraft.network.chat.Component.literal("§6§l✦ " + prize.title() + " ✦"));
+			p.sendSystemMessage(Component.literal("§6§l✦ " + prize.title() + " ✦"));
 			for (String line : prize.about()) {
-				p.sendSystemMessage(net.minecraft.network.chat.Component.literal("  §a• §f" + line));
+				p.sendSystemMessage(Component.literal("  §a• §f" + line));
 			}
-			if (n == 5) {
-				p.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-						"§d§lСобери Түбәтәй, Камзул, Чалбар и Чабату вместе — получишь Силу Сабантуя!"));
-			}
-		} else {
-			lootPack(p, n - PRIZES.size());
+		}
+		if (last) {
+			ChaosMod.run(level, p.position(), "give " + who + " minecraft:obsidian 14");
+			ChaosMod.run(level, p.position(), "give " + who + " minecraft:flint_and_steel 1");
+			p.sendSystemMessage(Component.literal("§6§l✦ Обсидиан и огниво ✦"));
+			p.sendSystemMessage(Component.literal("  §a• §fна портал в Ад. Дальше ищи сам, батыр!"));
+		}
+		if (stage == 2) {
+			p.sendSystemMessage(Component.literal(
+					"§d§lТүбәтәй, Камзул, Чалбар и Чабата собраны. Надень всё вместе — получишь Силу Сабантуя!"));
 		}
 		Fx.good(p);
 		ChaosMod.fireworkParty(level, p.position(), 6);
-		if (allDone(p)) {
+		if (last) {
 			ChaosMod.later(80, () -> {
-				ChaosMod.announce(p, "САБАНТУЙ ОКОНЧЕН!", "все призы получены, дальше сам, батыр");
+				ChaosMod.announce(p, "САБАНТУЙ ОКОНЧЕН!", "все призы получены, дальше сам");
 				Voice.say(level, p.position(), "afarin", "Ведущий Сабантуя", "§a", "Афәрин! Сабантуй окончен, иди к дракону!");
 			});
 		}
 	}
 
-	/** Наборы для быстрого прохождения: портал, Ад, Край. */
-	private static void lootPack(ServerPlayer p, int i) {
-		ServerLevel level = (ServerLevel) p.level();
-		String who = p.getStringUUID();
-		String[][] packs = {
-				{"ПОРТАЛЬНЫЙ НАБОР", "minecraft:obsidian 10", "minecraft:flint_and_steel 1"},
-				{"ПОДАРОК ИЗ АДА", "minecraft:blaze_rod 3", "minecraft:ender_pearl 6"},
-				{"ГЛАЗА ЭНДЕРА", "minecraft:ender_eye 4", "minecraft:golden_apple 3"},
-				{"СУНДУК БАТЫРА", "minecraft:diamond 5", "minecraft:ender_pearl 4"},
-				{"ЗОЛОТО ХАНА", "minecraft:enchanted_golden_apple 1", "minecraft:blaze_rod 2"}
-		};
-		String[] pack = packs[i % packs.length];
-		ChaosMod.announce(p, pack[0], "приз Сабантуя");
-		for (int k = 1; k < pack.length; k++) {
-			ChaosMod.run(level, p.position(), "give " + who + " " + pack[k]);
-		}
-		Halal.giveFood(p, i, 4);
-	}
-
-	/** Выдать весь сет сразу (для теста: /sabantuy gear). */
+	/** Выдать весь сет и набор сразу (для теста: /sabantuy gear). */
 	static void giveAll(ServerPlayer p) {
 		ServerLevel level = (ServerLevel) p.level();
-		for (int n = 0; n < PRIZES.size(); n++) {
-			p.addTag(TAG_PREFIX + n);
-			ChaosMod.run(level, p.position(), "give " + p.getStringUUID() + " " + PRIZES.get(n).give() + " 1");
+		String who = p.getStringUUID();
+		for (Prize prize : PRIZES) {
+			ChaosMod.run(level, p.position(), "give " + who + " " + prize.give() + " 1");
 		}
-		ChaosMod.run(level, p.position(), "give " + p.getStringUUID() + " minecraft:arrow 1");
+		ChaosMod.run(level, p.position(), "give " + who + " minecraft:arrow 1");
+		ChaosMod.run(level, p.position(), "give " + who + " minecraft:obsidian 14");
+		ChaosMod.run(level, p.position(), "give " + who + " minecraft:flint_and_steel 1");
 	}
 
 	// ====== Силы ======

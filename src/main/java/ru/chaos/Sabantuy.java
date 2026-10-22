@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,15 +22,16 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Сабантуй: регулярный праздник с конкурсом. Победа — следующий предмет божественного сета
- * (или набор для прохождения). Проигрыш — утешительный эчпочмак и повтор через полторы минуты.
+ * Сабантуй: 4 разные игры, каждая выпадает один раз в случайном порядке. Победа — два предмета
+ * божественного сета (на последней ещё обсидиан и огниво). Таймер запускается заново только
+ * после победы. Проигрыш — утешительный эчпочмак и повтор через полторы минуты.
  */
 final class Sabantuy {
 
-	/** Первый Сабантуй через (тики). */
-	static final int FIRST_DELAY = 20 * 60 * 2;
-	/** Дальше раз в (тики). */
-	static final int REPEAT = 20 * 60 * 5;
+	/** Первый Сабантуй через (тики): 10 минут. */
+	static final int FIRST_DELAY = 20 * 60 * 10;
+	/** Следующий Сабантуй после победы в игре через (тики): 10 минут. */
+	static final int REPEAT = 20 * 60 * 10;
 	/** После проигрыша следующая попытка через (тики). */
 	static final int RETRY = 20 * 90;
 
@@ -58,6 +60,8 @@ final class Sabantuy {
 		BlockPos target;
 		UUID entity;
 		int hits;
+		/** Тестовый запуск: без призов и без записи прогресса. */
+		boolean test;
 	}
 
 	private static final Map<UUID, Long> NEXT_AT = new HashMap<>();
@@ -97,14 +101,64 @@ final class Sabantuy {
 							start(ctx.getSource().getPlayerOrException());
 							return 1;
 						})
+						.then(testCommand())
 						.then(Commands.literal("prize").executes(ctx -> {
-							Gear.giveNext(ctx.getSource().getPlayerOrException());
+							ServerPlayer p = ctx.getSource().getPlayerOrException();
+							if (Gear.allDone(p)) {
+								ChaosMod.hint(p, "§cВсе призы уже получены (/sabantuy reset сбросит)");
+								return 0;
+							}
+							int stage = Gear.wonCount(p);
+							Gear.markWon(p, "manual" + stage);
+							Gear.giveStage(p, stage);
+							return 1;
+						}))
+						.then(Commands.literal("reset").executes(ctx -> {
+							ServerPlayer p = ctx.getSource().getPlayerOrException();
+							Gear.reset(p);
+							NEXT_AT.put(p.getUUID(), ChaosMod.now + FIRST_DELAY);
+							p.sendSystemMessage(Component.literal("§aПрогресс Сабантуя сброшен. Таймер: 10 минут."));
+							return 1;
+						}))
+						.then(Commands.literal("status").executes(ctx -> {
+							status(ctx.getSource().getPlayerOrException());
 							return 1;
 						}))
 						.then(Commands.literal("gear").executes(ctx -> {
 							Gear.giveAll(ctx.getSource().getPlayerOrException());
 							return 1;
 						}))));
+	}
+
+	/** /sabantuy test <sack|pot|pole|kurash>: запустить игру для проверки, без призов. */
+	private static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> testCommand() {
+		var test = Commands.literal("test");
+		for (Kind k : Kind.values()) {
+			test.then(Commands.literal(k.name().toLowerCase()).executes(ctx -> {
+				ServerPlayer p = ctx.getSource().getPlayerOrException();
+				if (busy(p)) {
+					ChaosMod.hint(p, "§cСабантуй уже идёт");
+					return 0;
+				}
+				return start(p, k, true) ? 1 : 0;
+			}));
+		}
+		return test;
+	}
+
+	private static void status(ServerPlayer p) {
+		StringBuilder sb = new StringBuilder("§6Сабантуй: §fпройдено " + Gear.wonCount(p) + " из " + Gear.STAGES + ". ");
+		for (Kind k : Kind.values()) {
+			sb.append(Gear.hasWon(p, k.name()) ? "§a✔ " : "§7· ").append(k.title).append("  ");
+		}
+		Long next = NEXT_AT.get(p.getUUID());
+		if (Gear.allDone(p)) {
+			sb.append("§aВсё получено.");
+		} else if (next != null && next > ChaosMod.now) {
+			long sec = (next - ChaosMod.now) / 20;
+			sb.append("§eСледующая игра через ").append(sec / 60).append(":").append(String.format("%02d", sec % 60));
+		}
+		p.sendSystemMessage(Component.literal(sb.toString()));
 	}
 
 	private static void tick(MinecraftServer server) {
@@ -132,37 +186,60 @@ final class Sabantuy {
 		}
 	}
 
-	/** Начать Сабантуй для игрока. */
+	/** Начать следующую игру Сабантуя (случайную из ещё не пройденных). */
 	static void start(ServerPlayer p) {
 		if (busy(p) || !p.isAlive()) {
 			return;
 		}
+		if (Gear.allDone(p)) {
+			ChaosMod.hint(p, "§aВсе призы Сабантуя уже получены");
+			return;
+		}
+		if (!start(p, null, false)) {
+			// нет места перед игроком для оставшихся игр — попробуем позже
+			NEXT_AT.put(p.getUUID(), ChaosMod.now + 20 * 30);
+		}
+	}
+
+	/** kind == null: выбрать случайную непройденную. Возвращает false, если запуск не удался. */
+	private static boolean start(ServerPlayer p, Kind forced, boolean test) {
 		ServerLevel level = (ServerLevel) p.level();
 		Contest c = new Contest();
-		c.kind = pickKind(level, p, c);
+		c.test = test;
+		BlockPos spot = freeSpotAhead(level, p);
+		c.target = spot;
+		if (forced != null) {
+			c.kind = forced;
+		} else {
+			List<Kind> left = new ArrayList<>();
+			for (Kind k : Kind.values()) {
+				boolean needsSpot = k == Kind.POT || k == Kind.POLE;
+				if (!Gear.hasWon(p, k.name()) && (!needsSpot || spot != null)) {
+					left.add(k);
+				}
+			}
+			if (left.isEmpty()) {
+				return false;
+			}
+			c.kind = left.get(ThreadLocalRandom.current().nextInt(left.size()));
+		}
+		if ((c.kind == Kind.POT || c.kind == Kind.POLE) && spot == null) {
+			ChaosMod.hint(p, "§cНужно свободное место в 3–5 блоках перед тобой");
+			return false;
+		}
 		c.start = p.position();
 		ACTIVE.put(p.getUUID(), c);
-		NEXT_AT.put(p.getUUID(), ChaosMod.now + REPEAT);
 
-		Fx.title(level, p.getStringUUID(), Fx.rainbow("САБАНТУЙ!", true), Fx.colored(c.kind.title, "green", true), 50);
-		p.sendSystemMessage(net.minecraft.network.chat.Component.literal("§a§l✦ САБАНТУЙ! ✦ §r§e" + c.kind.title + " §7— " + c.kind.rules));
+		String label = test ? "ТЕСТ" : "ИГРА " + (Gear.wonCount(p) + 1) + " ИЗ " + Gear.STAGES;
+		Fx.title(level, p.getStringUUID(), Fx.rainbow("САБАНТУЙ!", true), Fx.colored(c.kind.title + " (" + label.toLowerCase() + ")", "green", true), 50);
+		p.sendSystemMessage(Component.literal("§a§l✦ САБАНТУЙ! ✦ §r§7[" + label + "] §e" + c.kind.title + " §7— " + c.kind.rules));
 		Voice.say(level, p.position(), "sabantuy", "Ведущий Сабантуя", "§a", "Сабантуй башлана! " + c.kind.rules);
 		Fx.soundTo(p, "chaosmod:music.cult_dance", 0.8, 1);
 		ChaosMod.fireworkParty(level, p.position(), 5);
 
 		// 3 секунды на подготовку
 		ChaosMod.later(60, () -> begin(p, c));
-	}
-
-	private static Kind pickKind(ServerLevel level, ServerPlayer p, Contest c) {
-		List<Kind> kinds = new ArrayList<>(List.of(Kind.SACK, Kind.KURASH));
-		BlockPos spot = freeSpotAhead(level, p);
-		if (spot != null) {
-			kinds.add(Kind.POT);
-			kinds.add(Kind.POLE);
-			c.target = spot;
-		}
-		return kinds.get(ThreadLocalRandom.current().nextInt(kinds.size()));
+		return true;
 	}
 
 	/** Свободная клетка с полом в 3–5 блоках перед игроком. */
@@ -312,10 +389,20 @@ final class Sabantuy {
 			}
 		}
 
-		if (won) {
+		if (c.test) {
+			Fx.title(level, who, Fx.colored(won ? "ТЕСТ ПРОЙДЕН" : "ТЕСТ: время вышло", won ? "green" : "red", true), null, 40);
+			p.sendSystemMessage(Component.literal("§7[Тест игры «" + c.kind.title + "»] " + (won ? "§aпобеда" : "§cпроигрыш")
+					+ " §7(призы и прогресс не затронуты)"));
+		} else if (won) {
 			Fx.title(level, who, Fx.rainbow("АФӘРИН!", true), Fx.colored("ты победил в конкурсе «" + c.kind.title + "»", "green", false), 50);
 			Voice.say(level, p.position(), "afarin", "Ведущий Сабантуя", "§a", "Афәрин! Молодец, батыр!");
-			ChaosMod.later(40, () -> Gear.giveNext(p));
+			int stage = Gear.wonCount(p);
+			Gear.markWon(p, c.kind.name());
+			NEXT_AT.put(p.getUUID(), ChaosMod.now + REPEAT);
+			ChaosMod.later(40, () -> Gear.giveStage(p, stage));
+			if (stage < Gear.STAGES - 1) {
+				ChaosMod.later(120, () -> ChaosMod.hint(p, "§aСледующая игра Сабантуя через 10 минут"));
+			}
 		} else {
 			Fx.title(level, who, Fx.colored("Кутак калганнарга...", "red", true), Fx.colored("попробуешь ещё раз через 1.5 минуты", "gray", false), 50);
 			Voice.say(level, p.position(), "kutak", "Ведущий Сабантуя", "§a", "Кутак калганнарга! Держи утешительный эчпочмак.");
