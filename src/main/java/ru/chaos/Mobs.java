@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Реакции мобов: корова с чаем, танцующий зомби, рассыпающийся скелет, крипер с голосом,
- * ифрит, эндермен, пиглин и бонусы за убийство нужных для прохождения мобов.
+ * ифрит, эндермен и бонусы за убийство нужных для прохождения мобов.
  */
 final class Mobs {
 
@@ -72,8 +72,6 @@ final class Mobs {
 				skeletonShatter(sl, sp, mob);
 			} else if (t == EntityType.BLAZE) {
 				blazeTaunt(sl, sp, mob);
-			} else if (t == EntityType.PIGLIN) {
-				piglinGold(sl, sp, mob);
 			} else if (t == EntityType.ENDERMAN) {
 				endermanSwap(sl, sp, mob);
 			}
@@ -249,20 +247,6 @@ final class Mobs {
 		Fx.particles(level, pos.add(0, 1, 0), "minecraft:flame", 0.6, 0.1, 40);
 		Fx.sound(level, pos, "minecraft:entity.blaze.shoot", 2, 0.6);
 		ChaosMod.run(level, pos, "effect give " + sp.getStringUUID() + " fire_resistance 20 0 true");
-	}
-
-	// ====== Пиглин ======
-
-	private static void piglinGold(ServerLevel level, ServerPlayer sp, Mob piglin) {
-		Vec3 pos = piglin.position();
-		ChaosMod.announce(sp, "ХӘЛӘЛ АКЧА!", "пиглин откупился золотом");
-		Voice.say(level, pos, "halal", "Пиглин", "§e", "Хәләл акча! Только не бей.", 1.1);
-		for (int i = 0; i < 6; i++) {
-			Vec3 g = pos.add(ThreadLocalRandom.current().nextDouble(-1, 1), 1.5, ThreadLocalRandom.current().nextDouble(-1, 1));
-			ChaosMod.run(level, g, "summon item " + ChaosMod.n(g.x) + " " + ChaosMod.n(g.y) + " " + ChaosMod.n(g.z)
-					+ " {Item:{id:\"minecraft:gold_ingot\",count:1},PickupDelay:10}");
-		}
-		Fx.particles(level, pos.add(0, 1.5, 0), "minecraft:happy_villager", 0.6, 0.1, 20);
 	}
 
 	// ====== Эндермен: меняется местами ======

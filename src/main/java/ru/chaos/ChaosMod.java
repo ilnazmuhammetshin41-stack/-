@@ -79,6 +79,7 @@ public class ChaosMod implements ModInitializer {
 		Sabantuy.register();
 		Gear.register();
 		Mobs.register();
+		GoldPiglins.register();
 		Selftest.register();
 		Dragon.register();
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
