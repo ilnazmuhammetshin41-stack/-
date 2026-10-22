@@ -11,7 +11,10 @@
 - Команда `/chaos` запускает случайный хаос вручную (для теста).
 
 ## Сборка
-Нужна Java 25 (и IntelliJ IDEA 2025.3+, если собираешь в ней).
+Мод собирается автоматически в GitHub Actions при каждом пуше (`.github/workflows/build.yml`),
+jar лежит в артефакте `chaosmod`. При пуше тега `v*` jar прикрепляется к GitHub Release.
+
+Локально нужна Java 25:
 
 ```
 gradle wrapper --gradle-version 9.4.1
