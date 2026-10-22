@@ -12,7 +12,7 @@
 
 ## Сборка
 Мод собирается автоматически в GitHub Actions при каждом пуше (`.github/workflows/build.yml`),
-jar лежит в артефакте `chaosmod`. При пуше тега `v*` jar прикрепляется к GitHub Release.
+jar лежит в артефакте `chaosmod`. При пуше тега или ручном запуске (Run workflow) jar прикрепляется к GitHub Release.
 
 Локально нужна Java 25:
 
