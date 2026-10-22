@@ -136,6 +136,19 @@ final class Gear {
 				new String[] {"мощь V, огненные стрелы", "бесконечность (нужна 1 стрела)"}));
 	}
 
+	/** Сколько наборов для прохождения выдаётся после сета. */
+	static final int LOOT_PACKS = 5;
+
+	/** Всего призов Сабантуя: сет + наборы. После этого Сабантуй заканчивается. */
+	static int totalPrizes() {
+		return PRIZES.size() + LOOT_PACKS;
+	}
+
+	/** Игрок получил всё: Сабантуй для него больше не запускается сам. */
+	static boolean allDone(ServerPlayer p) {
+		return prizesTaken(p) >= totalPrizes();
+	}
+
 	/** Сколько призов игрок уже получил (хранится в тегах игрока, переживает перезапуск). */
 	static int prizesTaken(ServerPlayer p) {
 		int n = 0;
@@ -171,6 +184,12 @@ final class Gear {
 		}
 		Fx.good(p);
 		ChaosMod.fireworkParty(level, p.position(), 6);
+		if (allDone(p)) {
+			ChaosMod.later(80, () -> {
+				ChaosMod.announce(p, "САБАНТУЙ ОКОНЧЕН!", "все призы получены, дальше сам, батыр");
+				Voice.say(level, p.position(), "afarin", "Ведущий Сабантуя", "§a", "Афәрин! Сабантуй окончен, иди к дракону!");
+			});
+		}
 	}
 
 	/** Наборы для быстрого прохождения: портал, Ад, Край. */

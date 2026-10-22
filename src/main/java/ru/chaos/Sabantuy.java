@@ -118,6 +118,9 @@ final class Sabantuy {
 				}
 				continue;
 			}
+			if (Gear.allDone(p)) {
+				continue;
+			}
 			Long next = NEXT_AT.get(id);
 			if (next == null) {
 				NEXT_AT.put(id, now + FIRST_DELAY);
