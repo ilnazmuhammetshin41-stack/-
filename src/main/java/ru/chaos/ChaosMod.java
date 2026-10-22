@@ -579,8 +579,8 @@ public class ChaosMod implements ModInitializer {
 			case 17 -> {
 				announce(p, "ЗОЛОТЫЕ ЯБЛОКИ!", "хрум-хрум");
 				Fx.good(p);
-				run(level, pos, "give " + who + " minecraft:golden_apple 4");
-				run(level, pos, "give " + who + " minecraft:enchanted_golden_apple 1");
+				Kit.give(p, "minecraft:golden_apple", 4);
+				Kit.give(p, "minecraft:enchanted_golden_apple", 1);
 			}
 			case 18 -> {
 				announce(p, "ПОЛНОЕ ИСЦЕЛЕНИЕ!", "как новенький");
@@ -610,12 +610,12 @@ public class ChaosMod implements ModInitializer {
 			case 21 -> {
 				announce(p, "МЕЧ ХАОСА!", "острота V, добыча III");
 				Fx.good(p);
-				run(level, pos, "give " + who + " " + Kit.sword() + " 1");
+				Kit.give(p, Kit.sword(), 1);
 			}
 			case 22 -> {
 				announce(p, "ВЕЗУНЧИК!", "изумруды и удача");
 				Fx.good(p);
-				run(level, pos, "give " + who + " minecraft:emerald 16");
+				Kit.give(p, "minecraft:emerald", 16);
 				run(level, pos, "effect give " + who + " luck 300 2 true");
 				run(level, pos, "effect give " + who + " hero_of_the_village 300 2 true");
 			}
@@ -637,8 +637,8 @@ public class ChaosMod implements ModInitializer {
 			default -> {
 				announce(p, "КРЫЛЬЯ!", "элитры на память");
 				Fx.good(p);
-				run(level, pos, "give " + who + " minecraft:elytra 1");
-				run(level, pos, "give " + who + " minecraft:firework_rocket 16");
+				Kit.give(p, "minecraft:elytra", 1);
+				Kit.give(p, "minecraft:firework_rocket", 16);
 			}
 		}
 	}

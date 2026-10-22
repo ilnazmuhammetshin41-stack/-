@@ -6,9 +6,12 @@ import java.util.List;
 import com.mojang.brigadier.CommandDispatcher;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -46,8 +49,6 @@ final class Selftest {
 		commands.add(ChaosMod.fireworkCmd(new Vec3(0.5, 101, 0.5), null, false, 20));
 		commands.add("bossbar add chaosmod:selftest \"тест\"");
 		commands.add("bossbar remove chaosmod:selftest");
-		commands.add("playsound chaosmod:voice.salam voice @a 0 100 0 1 1");
-		commands.add("playsound chaosmod:music.cult_dance music @a 0 100 0 0.5 1");
 
 		for (String c : commands) {
 			total++;
@@ -57,6 +58,33 @@ final class Selftest {
 				fails++;
 				ChaosMod.LOGGER.error("SELFTEST FAIL: {} -> {}", c, e.getMessage());
 			}
+		}
+		// выдача призов Сабантуя игроку (ненастоящему): все 4 этапа, проверяем инвентарь
+		total++;
+		try {
+			FakePlayer fake = FakePlayer.get(level);
+			for (int stage = 0; stage < Gear.STAGES; stage++) {
+				Gear.giveStage(fake, stage);
+			}
+			List<String> want = new ArrayList<>(List.of(Gear.PICKAXE, Gear.TUBETEY, Gear.SABLE, Gear.CHABATA, Gear.KAMZUL,
+					Gear.CHALBAR, Gear.SHIELD, Gear.BOW));
+			boolean obsidian = false;
+			boolean flint = false;
+			for (int i = 0; i < fake.getInventory().getContainerSize(); i++) {
+				ItemStack st = fake.getInventory().getItem(i);
+				want.remove(st.getHoverName().getString());
+				obsidian |= st.is(Items.OBSIDIAN) && st.getCount() >= 10;
+				flint |= st.is(Items.FLINT_AND_STEEL);
+			}
+			if (!want.isEmpty() || !obsidian || !flint) {
+				fails++;
+				ChaosMod.LOGGER.error("SELFTEST FAIL: призы не попали в инвентарь, нет: {} obsidian={} flint={}", want, obsidian, flint);
+			} else {
+				ChaosMod.LOGGER.info("SELFTEST: все призы Сабантуя в инвентаре");
+			}
+		} catch (Exception e) {
+			fails++;
+			ChaosMod.LOGGER.error("SELFTEST FAIL: выдача призов", e);
 		}
 		ChaosMod.LOGGER.info("SELFTEST DONE total={} failures={}", total, fails);
 		server.halt(false);

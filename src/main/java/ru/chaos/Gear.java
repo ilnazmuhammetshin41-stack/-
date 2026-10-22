@@ -188,9 +188,9 @@ final class Gear {
 		ChaosMod.announce(p, last ? "ПОСЛЕДНИЕ ПРИЗЫ!" : "ПРИЗЫ САБАНТУЯ!", "этап " + (stage + 1) + " из " + STAGES);
 		for (int i = stage * per; i < (stage + 1) * per && i < PRIZES.size(); i++) {
 			Prize prize = PRIZES.get(i);
-			ChaosMod.run(level, p.position(), "give " + who + " " + prize.give() + " 1");
+			Kit.give(p, prize.give(), 1);
 			if (prize.title().equals(BOW)) {
-				ChaosMod.run(level, p.position(), "give " + who + " minecraft:arrow 1");
+				Kit.give(p, "minecraft:arrow", 1);
 			}
 			p.sendSystemMessage(Component.literal("§6§l✦ " + prize.title() + " ✦"));
 			for (String line : prize.about()) {
@@ -198,8 +198,8 @@ final class Gear {
 			}
 		}
 		if (last) {
-			ChaosMod.run(level, p.position(), "give " + who + " minecraft:obsidian 14");
-			ChaosMod.run(level, p.position(), "give " + who + " minecraft:flint_and_steel 1");
+			Kit.give(p, "minecraft:obsidian", 14);
+			Kit.give(p, "minecraft:flint_and_steel", 1);
 			p.sendSystemMessage(Component.literal("§6§l✦ Обсидиан и огниво ✦"));
 			p.sendSystemMessage(Component.literal("  §a• §fна портал в Ад. Дальше ищи сам, батыр!"));
 		}
@@ -231,11 +231,11 @@ final class Gear {
 		ServerLevel level = (ServerLevel) p.level();
 		String who = p.getStringUUID();
 		for (Prize prize : PRIZES) {
-			ChaosMod.run(level, p.position(), "give " + who + " " + prize.give() + " 1");
+			Kit.give(p, prize.give(), 1);
 		}
-		ChaosMod.run(level, p.position(), "give " + who + " minecraft:arrow 1");
-		ChaosMod.run(level, p.position(), "give " + who + " minecraft:obsidian 14");
-		ChaosMod.run(level, p.position(), "give " + who + " minecraft:flint_and_steel 1");
+		Kit.give(p, "minecraft:arrow", 1);
+		Kit.give(p, "minecraft:obsidian", 14);
+		Kit.give(p, "minecraft:flint_and_steel", 1);
 	}
 
 	// ====== Силы ======

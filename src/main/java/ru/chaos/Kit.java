@@ -3,6 +3,16 @@ package ru.chaos;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.mojang.brigadier.StringReader;
+
+import net.minecraft.commands.CommandBuildContext;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.item.ItemArgument;
+import net.minecraft.commands.arguments.item.ItemInput;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+
 /**
  * Строки предметов для /give (компоненты предметов). Все строки собраны здесь, чтобы автотест сборки
  * (Selftest) мог проверить каждую из них на реальном сервере.
@@ -10,6 +20,27 @@ import java.util.List;
 final class Kit {
 
 	private Kit() {}
+
+	/**
+	 * Выдать предмет прямо в инвентарь игрока (а если места нет, он падает под ноги).
+	 * Строка предмета в формате /give: "minecraft:diamond_sword[custom_name=...]".
+	 * Раньше предметы выдавались командой /give, но её ошибки терялись; теперь выдача идёт напрямую,
+	 * а команда остаётся запасным путём.
+	 */
+	static void give(ServerPlayer p, String itemString, int count) {
+		ServerLevel level = (ServerLevel) p.level();
+		try {
+			CommandBuildContext ctx = Commands.createValidationContext(level.registryAccess());
+			ItemInput input = ItemArgument.item(ctx).parse(new StringReader(itemString));
+			ItemStack stack = input.createItemStack(count, false);
+			if (!p.getInventory().add(stack) && !stack.isEmpty()) {
+				p.drop(stack, false);
+			}
+		} catch (Exception e) {
+			ChaosMod.LOGGER.error("[chaosmod] не удалось выдать предмет {}: {}", itemString, e.toString());
+			ChaosMod.run(level, p.position(), "give " + p.getStringUUID() + " " + itemString + " " + count);
+		}
+	}
 
 	private static String name(String text, String color) {
 		return "custom_name={text:\"" + Fx.esc(text) + "\",color:\"" + color + "\",bold:true,italic:false}";

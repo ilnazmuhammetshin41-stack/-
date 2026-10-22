@@ -71,7 +71,7 @@ final class Halal {
 	}
 
 	static void giveFood(ServerPlayer p, int kind, int count) {
-		ChaosMod.run((ServerLevel) p.level(), p.position(), "give " + p.getStringUUID() + " " + foodGive(kind) + " " + count);
+		Kit.give(p, foodGive(kind), count);
 	}
 
 	static void register() {
@@ -145,7 +145,7 @@ final class Halal {
 		Fx.good(sp);
 		ChaosMod.fireworkParty(level, sp.position(), 6);
 		Voice.say(level, sp.position(), "halal", "Комиссия по халялю", "§a", "Хәләл! Сертификат выдан.");
-		ChaosMod.run(level, sp.position(), "give " + sp.getStringUUID() + " " + Kit.certificate(sp.getName().getString(), kills) + " 1");
+		Kit.give(sp, Kit.certificate(sp.getName().getString(), kills), 1);
 		giveFood(sp, ThreadLocalRandom.current().nextInt(4), 3);
 		ChaosMod.run(level, sp.position(), "effect give " + sp.getStringUUID() + " luck 600 1 true");
 	}

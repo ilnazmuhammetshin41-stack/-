@@ -168,7 +168,7 @@ final class Surprises {
 		switch (r.nextInt(6)) {
 			case 0 -> {
 				say(sp, "ЖИТЕЛЬ В ШОКЕ ОТ ТВОЕЙ ЩЕДРОСТИ. СКИДКА!");
-				ChaosMod.run(level, pp, "give " + pu + " minecraft:emerald 8");
+				Kit.give(sp, "minecraft:emerald", 8);
 				ChaosMod.fireworkParty(level, vp, 4);
 			}
 			case 1 -> {
@@ -234,7 +234,7 @@ final class Surprises {
 			}
 			default -> {
 				say(sp, "ПЕЧКА ПОКОРМИЛА ТЕБЯ!");
-				ChaosMod.run(level, sp.position(), "give " + pu + " minecraft:cooked_beef 8");
+				Kit.give(sp, "minecraft:cooked_beef", 8);
 			}
 		}
 	}
@@ -264,7 +264,7 @@ final class Surprises {
 			}
 			default -> {
 				say(sp, "ТЕБЕ ПОДАРИЛИ НАКОВАЛЬНЮ. ТЯЖЕЛО!");
-				ChaosMod.run(level, pp, "give " + pu + " minecraft:anvil 1");
+				Kit.give(sp, "minecraft:anvil", 1);
 				ChaosMod.run(level, pp, "effect give " + pu + " slowness 20 2 true");
 			}
 		}
@@ -337,7 +337,7 @@ final class Surprises {
 			}
 			default -> {
 				say(sp, "ПОДАРОК ОТ СУНДУКА!");
-				ChaosMod.run(level, sp.position(), "give " + sp.getStringUUID() + " minecraft:diamond 1");
+				Kit.give(sp, "minecraft:diamond", 1);
 			}
 		}
 	}
