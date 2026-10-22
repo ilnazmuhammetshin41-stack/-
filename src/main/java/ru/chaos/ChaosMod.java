@@ -7,6 +7,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 
@@ -204,8 +206,26 @@ public class ChaosMod implements ModInitializer {
 		};
 	}
 
+	/** Команды, которые принимают только игроков: UUID в них Minecraft отвергает, нужен ник. */
+	private static final Pattern PLAYERS_ONLY = Pattern.compile(
+			"^(title|stopsound|xp|give|clear|experience) ([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}) ");
+
+	/** Заменить UUID игрока на его ник в командах, которые работают только с игроками. */
+	static String fixTargets(MinecraftServer server, String command) {
+		Matcher m = PLAYERS_ONLY.matcher(command);
+		if (!m.find()) {
+			return command;
+		}
+		ServerPlayer sp = server.getPlayerList().getPlayer(UUID.fromString(m.group(2)));
+		if (sp == null) {
+			return command;
+		}
+		return m.group(1) + " " + sp.getName().getString() + " " + command.substring(m.end());
+	}
+
 	static void run(ServerLevel level, Vec3 pos, String command) {
 		MinecraftServer server = level.getServer();
+		command = fixTargets(server, command);
 		CommandSourceStack src = server.createCommandSourceStack()
 				.withSource(quiet(command))
 				.withLevel(level)
