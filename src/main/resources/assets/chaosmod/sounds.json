@@ -1,0 +1,186 @@
+{
+ "voice.afarin": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/afarin"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.cult_slava": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/cult_slava"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.dragon_bird": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/dragon_bird"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.dragon_death": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/dragon_death"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.dragon_salam": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/dragon_salam"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.dragon_shaitan": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/dragon_shaitan"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.halal": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/halal"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.haram": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/haram"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.kutak": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/kutak"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.ne_damsya": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/ne_damsya"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.pig_angry": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/pig_angry"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.pig_calm": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/pig_calm"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.revive": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/revive"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.sabantuy": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/sabantuy"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.salam": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/salam"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.sheep_salam": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/sheep_salam"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.sw_anan": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/sw_anan"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.sw_ishak": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/sw_ishak"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.sw_jular": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/sw_jular"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.sw_kutakbash": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/sw_kutakbash"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.sw_sasy": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/sw_sasy"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.sw_shaitan": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/sw_shaitan"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "music.cult_dance": {
+  "sounds": [
+   {
+    "name": "chaosmod:music/cult_dance",
+    "stream": true
+   }
+  ]
+ }
+}

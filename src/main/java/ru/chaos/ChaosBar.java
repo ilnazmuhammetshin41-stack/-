@@ -112,6 +112,9 @@ final class ChaosBar {
 		Fx.title(level, "@a", Fx.rainbow("ХАОС!!!", true), Fx.rainbow("шкала переполнена", false), 30);
 		List<ServerPlayer> players = server.getPlayerList().getPlayers();
 		for (ServerPlayer p : players) {
+			if (Sabantuy.busy(p)) {
+				continue;
+			}
 			ServerLevel pl = (ServerLevel) p.level();
 			Fx.soundTo(p, "minecraft:entity.wither.spawn", 0.6, 1.4);
 			Fx.soundTo(p, "minecraft:entity.generic.explode", 1, 0.7);

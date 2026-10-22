@@ -1,7 +1,9 @@
 package ru.chaos;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -18,6 +20,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -35,12 +38,21 @@ final class Surprises {
 	/** Каждая N-я торговля с жителем вызывает Культ Magical. */
 	static final int TRADES_FOR_CULT = 8;
 
+	/** Шанс, что ударенная свинья наденет тюбетейку и пойдёт мстить. */
+	static final double ANGRY_PIG_CHANCE = 0.5;
+	/** Сколько секунд свинья злится. */
+	static final int ANGRY_PIG_SECONDS = 15;
+
 	private static final Map<UUID, Integer> TRADES = new HashMap<>();
+	private static final Set<UUID> ANGRY = new HashSet<>();
 
 	private Surprises() {}
 
 	static void register() {
-		ServerLifecycleEvents.SERVER_STOPPED.register(server -> TRADES.clear());
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+			TRADES.clear();
+			ANGRY.clear();
+		});
 
 		// Торговля с жителями
 		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
@@ -106,9 +118,20 @@ final class Surprises {
 			if (level instanceof ServerLevel sl && player instanceof ServerPlayer sp) {
 				EntityType<?> t = entity.getType();
 				if (t == EntityType.PIG) {
-					if (fire(sp)) pigRocket(sl, sp, entity);
+					if (entity instanceof Mob pig && !ANGRY.contains(pig.getUUID())
+							&& ThreadLocalRandom.current().nextDouble() < ANGRY_PIG_CHANCE) {
+						angryPig(sl, sp, pig);
+					} else if (fire(sp)) {
+						pigRocket(sl, sp, entity);
+					}
 				} else if (t == EntityType.SHEEP) {
-					if (fire(sp)) rainbowSheep(sl, sp, entity);
+					if (fire(sp)) {
+						if (ThreadLocalRandom.current().nextBoolean() && sp.getVehicle() == null) {
+							sheepRevenge(sl, sp, entity);
+						} else {
+							rainbowSheep(sl, sp, entity);
+						}
+					}
 				} else if (t == EntityType.COW) {
 					if (fire(sp)) {
 						ChaosMod.announce(sp, "КОРОВА УЛЕТАЕТ В КОСМОС!");
@@ -151,12 +174,19 @@ final class Surprises {
 			case 1 -> {
 				say(sp, "ЖИТЕЛЬ ВЫРОС ОТ ЖАДНОСТИ!");
 				ChaosMod.run(level, vp, "attribute " + vu + " minecraft:scale base set 3");
+				Fx.particles(level, vp.add(0, 1, 0), "minecraft:explosion", 1, 0, 3);
+				Fx.sound(level, vp, "minecraft:entity.ravager.roar", 2, 1.4);
+				Voice.swear(level, vp, "Огромный житель", "§2", 0.7);
 				ChaosMod.later(20 * 15, () -> ChaosMod.run(level, v.position(),
 						"attribute " + vu + " minecraft:scale base set 1"));
 			}
 			case 2 -> {
 				say(sp, "ЖИТЕЛЬ УЛЕТАЕТ ПО ДЕЛАМ!");
 				ChaosMod.run(level, vp, "effect give " + vu + " levitation 6 6 true");
+				Fx.trail(level, vu, "minecraft:firework", 120, 3);
+				Fx.trail(level, vu, "minecraft:happy_villager", 120, 1);
+				Fx.sound(level, vp, "minecraft:entity.villager.celebrate", 2, 1.3);
+				Voice.say(level, vp, "salam", "Житель", "§2", "Сәлам туганнарга! Я по делам!", 1.15);
 				ChaosMod.later(130, () -> ChaosMod.run(level, v.position(),
 						"effect give " + vu + " slow_falling 30 0 true"));
 			}
@@ -167,6 +197,7 @@ final class Surprises {
 			}
 			case 4 -> {
 				say(sp, "ЖИТЕЛЬ ВЗБЕСИЛСЯ!");
+				Voice.swear(level, vp, "Бешеный житель", "§2", 1.1);
 				ChaosMod.golemBarrage(level, v, sp);
 			}
 			default -> {
@@ -377,5 +408,168 @@ final class Surprises {
 	private static void rainbowSheep(ServerLevel level, ServerPlayer sp, Entity sheep) {
 		say(sp, "РАДУЖНАЯ ОВЦА!");
 		ChaosMod.run(level, sheep.position(), "data merge entity " + sheep.getStringUUID() + " {CustomName:\"jeb_\"}");
+	}
+
+	// ====== Злая свинья в тюбетейке ======
+
+	private static void angryPig(ServerLevel level, ServerPlayer target, Mob pig) {
+		UUID pigId = pig.getUUID();
+		ANGRY.add(pigId);
+		String pu = pig.getStringUUID();
+		String who = target.getStringUUID();
+
+		ChaosMod.announce(target, "СВИНЬЯ В ЯРОСТИ!", "она надела тюбетейку...");
+		Voice.say(level, pig.position(), "pig_angry", "Свинья в тюбетейке", "§d",
+				"Авызыңны шакылдатып сөгәм! Хәләлне күрсәтәм мин сиңа, сучка!", 1);
+		Fx.particles(level, pig.position().add(0, 1, 0), "minecraft:angry_villager", 0.5, 0.1, 12);
+		Fx.sound(level, pig.position(), "minecraft:entity.ravager.roar", 1.5, 1.8);
+		ChaosMod.run(level, pig.position(), "effect give " + pu + " speed " + ANGRY_PIG_SECONDS + " 2 true");
+
+		// тюбетейка: зелёная шапочка с золотой вышивкой (два блок-дисплея, едут за головой)
+		UUID cap = UUID.randomUUID();
+		UUID trim = UUID.randomUUID();
+		Vec3 p0 = pig.position();
+		String at = ChaosMod.n(p0.x) + " " + ChaosMod.n(p0.y) + " " + ChaosMod.n(p0.z);
+		ChaosMod.run(level, p0, "summon block_display " + at + " {UUID:" + ChaosMod.uuidNbt(cap)
+				+ ",teleport_duration:2,block_state:{Name:\"minecraft:green_concrete\"},"
+				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
+				+ "scale:[0.56f,0.2f,0.56f],translation:[-0.28f,0f,-0.28f]}}");
+		ChaosMod.run(level, p0, "summon block_display " + at + " {UUID:" + ChaosMod.uuidNbt(trim)
+				+ ",teleport_duration:2,block_state:{Name:\"minecraft:gold_block\"},"
+				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
+				+ "scale:[0.6f,0.06f,0.6f],translation:[-0.3f,0f,-0.3f]}}");
+
+		int total = ANGRY_PIG_SECONDS * 20;
+		final long[] lastBite = {0};
+		for (int t = 0; t < total; t += 2) {
+			final int tick = t;
+			ChaosMod.later(t, () -> {
+				if (!pig.isAlive()) {
+					return;
+				}
+				// шапка на голове
+				double yaw = Math.toRadians(pig.getYRot());
+				double fx = -Math.sin(yaw) * 0.55;
+				double fz = Math.cos(yaw) * 0.55;
+				Vec3 head = pig.position().add(fx, 0.82, fz);
+				String hp = ChaosMod.n(head.x) + " " + ChaosMod.n(head.y) + " " + ChaosMod.n(head.z);
+				ChaosMod.run(level, head, "tp " + cap + " " + hp + " " + ChaosMod.n(pig.getYRot()) + " 0");
+				ChaosMod.run(level, head, "tp " + trim + " " + ChaosMod.n(head.x) + " " + ChaosMod.n(head.y + 0.03) + " "
+						+ ChaosMod.n(head.z) + " " + ChaosMod.n(pig.getYRot()) + " 0");
+
+				if (!target.isAlive() || target.level() != level) {
+					return;
+				}
+				// погоня
+				if (tick % 6 == 0) {
+					pig.getNavigation().moveTo(target.getX(), target.getY(), target.getZ(), 2.0);
+				}
+				// укус: полсердечка
+				if (pig.distanceToSqr(target) < 2.6 && ChaosMod.now - lastBite[0] >= 20) {
+					lastBite[0] = ChaosMod.now;
+					ChaosMod.run(level, target.position(), "damage " + who + " 1 minecraft:mob_attack by " + pu);
+					Fx.sound(level, pig.position(), "minecraft:entity.pig.hurt", 1.5, 0.6);
+					Fx.particles(level, target.position().add(0, 1, 0), "minecraft:angry_villager", 0.4, 0.1, 3);
+				}
+				// ругань каждые 5 секунд
+				if (tick > 0 && tick % 100 == 0) {
+					Voice.swear(level, pig.position(), "Свинья в тюбетейке", "§d", 1.2);
+				}
+			});
+		}
+
+		// успокоилась
+		ChaosMod.later(total, () -> {
+			ANGRY.remove(pigId);
+			ChaosMod.run(level, Vec3.ZERO, "kill " + cap);
+			ChaosMod.run(level, Vec3.ZERO, "kill " + trim);
+			if (!pig.isAlive()) {
+				return;
+			}
+			pig.getNavigation().stop();
+			ChaosMod.run(level, pig.position(), "effect clear " + pu);
+			Voice.say(level, pig.position(), "pig_calm", "Свинья в тюбетейке", "§d", "Уф, ардым... Заебал.", 1);
+			Fx.particles(level, pig.position().add(0, 1, 0), "minecraft:cloud", 0.4, 0.02, 15);
+			Fx.sound(level, pig.position(), "minecraft:entity.pig.ambient", 1.5, 0.6);
+			String near = "@a[x=" + ChaosMod.n(pig.getX()) + ",y=" + ChaosMod.n(pig.getY()) + ",z=" + ChaosMod.n(pig.getZ())
+					+ ",distance=..24]";
+			Fx.title(level, near, Fx.colored("Уф, ардым...", "light_purple", true), Fx.colored("свинья устала и сняла тюбетейку", "gray", false), 40);
+		});
+	}
+
+	// ====== Месть овцы: лодка, поршень и свечка ======
+
+	private static void sheepRevenge(ServerLevel level, ServerPlayer sp, Entity sheep) {
+		Vec3 pos = sp.position();
+		String who = sp.getStringUUID();
+		String su = sheep.getStringUUID();
+
+		// куда смотрит игрок (по сторонам света)
+		Vec3 look = sp.getLookAngle();
+		int dx = 0;
+		int dz = 0;
+		String facing;
+		if (Math.abs(look.x) > Math.abs(look.z)) {
+			dx = look.x > 0 ? 1 : -1;
+			facing = dx > 0 ? "east" : "west";
+		} else {
+			dz = look.z > 0 ? 1 : -1;
+			facing = dz > 0 ? "south" : "north";
+		}
+
+		ChaosMod.announce(sp, "МЕСТЬ ОВЦЫ!", "поршневая терапия, 5 секунд");
+		Voice.swear(level, sheep.position(), "Обиженная овца", "§f", 1.4);
+		ChaosMod.run(level, sheep.position(), "data merge entity " + su + " {NoAI:1b}");
+
+		// лодка
+		UUID boat = UUID.randomUUID();
+		ChaosMod.run(level, pos, "summon oak_boat " + ChaosMod.n(pos.x) + " " + ChaosMod.n(pos.y) + " " + ChaosMod.n(pos.z)
+				+ " {UUID:" + ChaosMod.uuidNbt(boat) + ",Rotation:[" + ChaosMod.n(sp.getYRot()) + "f,0f]}");
+		ChaosMod.run(level, pos, "ride " + who + " mount " + boat);
+		Fx.particles(level, pos, "minecraft:poof", 0.8, 0.05, 20);
+
+		// поршень сзади, смотрит на игрока; свечка между ними
+		Vec3 base = pos.add(-dx * 1.6 - 0.5, 0, -dz * 1.6 - 0.5);
+		UUID piston = UUID.randomUUID();
+		UUID candle = UUID.randomUUID();
+		String bp = ChaosMod.n(base.x) + " " + ChaosMod.n(base.y) + " " + ChaosMod.n(base.z);
+		ChaosMod.run(level, base, "summon block_display " + bp + " {UUID:" + ChaosMod.uuidNbt(piston)
+				+ ",block_state:{Name:\"minecraft:piston\",Properties:{facing:\"" + facing + "\"}}}");
+		Vec3 cBase = base.add(dx * 0.8, 0.25, dz * 0.8);
+		String cp = ChaosMod.n(cBase.x) + " " + ChaosMod.n(cBase.y) + " " + ChaosMod.n(cBase.z);
+		ChaosMod.run(level, cBase, "summon block_display " + cp + " {UUID:" + ChaosMod.uuidNbt(candle)
+				+ ",block_state:{Name:\"minecraft:white_candle\",Properties:{candles:\"1\",lit:\"true\"}},"
+				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],translation:[0f,0f,0f]}}");
+
+		// овечка рядом и смотрит
+		Vec3 side = pos.add(dz * 1.8, 0, -dx * 1.8);
+		ChaosMod.run(level, side, "tp " + su + " " + ChaosMod.n(side.x) + " " + ChaosMod.n(side.y) + " " + ChaosMod.n(side.z)
+				+ " facing entity " + who);
+
+		String near = "@a[x=" + ChaosMod.n(pos.x) + ",y=" + ChaosMod.n(pos.y) + ",z=" + ChaosMod.n(pos.z) + ",distance=..24]";
+		for (int t = 4; t < 104; t += 4) {
+			final boolean push = (t / 4) % 2 == 1;
+			ChaosMod.later(t, () -> {
+				double off = push ? 0.45 : 0;
+				ChaosMod.run(level, cBase, "data merge entity " + piston + " {block_state:{Name:\"minecraft:piston\",Properties:{facing:\""
+						+ facing + "\",extended:\"" + push + "\"}}}");
+				ChaosMod.run(level, cBase, "data merge entity " + candle + " {start_interpolation:0,interpolation_duration:2,"
+						+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],"
+						+ "translation:[" + ChaosMod.n(dx * off) + "f,0f," + ChaosMod.n(dz * off) + "f]}}");
+				Fx.sound(level, cBase, push ? "minecraft:block.piston.extend" : "minecraft:block.piston.contract", 0.8, 1.2);
+			});
+		}
+		ChaosMod.later(20, () -> Fx.title(level, near, Fx.rainbow("ТУК-ТУК-ТУК", true), Fx.colored("овца отомщена", "gray", false), 50));
+
+		ChaosMod.later(108, () -> {
+			ChaosMod.run(level, Vec3.ZERO, "kill " + piston);
+			ChaosMod.run(level, Vec3.ZERO, "kill " + candle);
+			ChaosMod.run(level, Vec3.ZERO, "ride " + who + " dismount");
+			ChaosMod.run(level, Vec3.ZERO, "kill " + boat);
+			ChaosMod.run(level, sheep.position(), "data merge entity " + su + " {NoAI:0b,Color:"
+					+ ThreadLocalRandom.current().nextInt(16) + "b}");
+			Fx.particles(level, sheep.position().add(0, 1, 0), "minecraft:heart", 0.4, 0.1, 8);
+			Voice.say(level, sheep.position(), "sheep_salam", "Довольная овца", "§f", "Сәлам туганнарга!", 1);
+		});
 	}
 }

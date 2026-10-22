@@ -44,8 +44,6 @@ public class ChaosMod implements ModInitializer {
 	// ====== НАСТРОЙКИ (меняй под себя) ======
 	/** Шанс случайного хаоса при ломании блока (0.03 = 3%). */
 	private static final double BLOCK_BREAK_CHAOS_CHANCE = 0.03;
-	/** Раз во сколько тиков происходит случайный хаос на случайном игроке (20 тиков = 1 сек). */
-	private static final int PERIODIC_CHAOS_TICKS = 20 * 60 * 3;
 	/** Сколько залпов фейерверков выпускает голем. */
 	private static final int GOLEM_VOLLEYS = 10;
 	/** Сколько секунд верстак бегает. */
@@ -69,6 +67,11 @@ public class ChaosMod implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(this::onTick);
 		Surprises.register();
 		Cult.register();
+		ChaosBar.register();
+		Halal.register();
+		Sabantuy.register();
+		Gear.register();
+		Dragon.register();
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			TASKS.clear();
 			COOLDOWNS.clear();
@@ -123,13 +126,18 @@ public class ChaosMod implements ModInitializer {
 			}
 		});
 
-		// /chaos — вручную запустить случайный хаос на себе (удобно для тестов)
+		// /chaos — случайный хаос на себе (удобно для тестов), /chaos now — сразу заполнить шкалу хаоса
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
-				dispatcher.register(Commands.literal("chaos").executes(ctx -> {
-					ServerPlayer p = ctx.getSource().getPlayerOrException();
-					roulette((ServerLevel) p.level(), p);
-					return 1;
-				})));
+				dispatcher.register(Commands.literal("chaos")
+						.executes(ctx -> {
+							ServerPlayer p = ctx.getSource().getPlayerOrException();
+							roulette((ServerLevel) p.level(), p);
+							return 1;
+						})
+						.then(Commands.literal("now").executes(ctx -> {
+							ChaosBar.fillNow();
+							return 1;
+						}))));
 	}
 
 	private void onTick(MinecraftServer server) {
@@ -148,14 +156,6 @@ public class ChaosMod implements ModInitializer {
 				t.run().run();
 			} catch (Exception e) {
 				e.printStackTrace();
-			}
-		}
-
-		if (now > 0 && now % PERIODIC_CHAOS_TICKS == 0) {
-			List<ServerPlayer> players = server.getPlayerList().getPlayers();
-			if (!players.isEmpty()) {
-				ServerPlayer p = players.get(ThreadLocalRandom.current().nextInt(players.size()));
-				roulette((ServerLevel) p.level(), p);
 			}
 		}
 	}
@@ -180,6 +180,16 @@ public class ChaosMod implements ModInitializer {
 		server.getCommands().performPrefixedCommand(src, command);
 	}
 
+	/** Выполнить команду с правами сервера, но ответ показать игроку (например, /locate). */
+	static void runFor(ServerPlayer p, String command) {
+		MinecraftServer server = ((ServerLevel) p.level()).getServer();
+		CommandSourceStack src = server.createCommandSourceStack()
+				.withSource(p)
+				.withLevel((ServerLevel) p.level())
+				.withPosition(p.position());
+		server.getCommands().performPrefixedCommand(src, command);
+	}
+
 	static String n(double v) {
 		return String.format(Locale.ROOT, "%.3f", v);
 	}
@@ -190,7 +200,19 @@ public class ChaosMod implements ModInitializer {
 		return "[I;" + (int) (m >> 32) + "," + (int) m + "," + (int) (l >> 32) + "," + (int) l + "]";
 	}
 
+	/** Большая разноцветная надпись по центру экрана + дубль в чат. */
 	static void announce(ServerPlayer p, String text) {
+		announce(p, text, null);
+	}
+
+	static void announce(ServerPlayer p, String text, String subtitle) {
+		Fx.bigTitle(p, text, subtitle);
+		Fx.soundTo(p, "minecraft:entity.firework_rocket.twinkle", 0.8, 1.0);
+		p.sendSystemMessage(Component.literal("§d§l» §r§e§l" + text + (subtitle == null ? "" : " §r§7— " + subtitle)));
+	}
+
+	/** Маленькая надпись над хотбаром. */
+	static void hint(ServerPlayer p, String text) {
 		p.connection.send(new ClientboundSetActionBarTextPacket(Component.literal(text)));
 	}
 
@@ -226,6 +248,14 @@ public class ChaosMod implements ModInitializer {
 	// ====== Фича 1: железный голем стреляет фейерверками ======
 
 	static void golemBarrage(ServerLevel level, Entity golem, Player target) {
+		if (target instanceof ServerPlayer sp) {
+			announce(sp, "ОН В ЯРОСТИ!!!", "беги, пока цел");
+			Fx.soundTo(sp, "minecraft:entity.ravager.roar", 1, 1.2);
+		}
+		Voice.swear(level, golem.position(), "Железный голем", "§7", 0.6);
+		Fx.sound(level, golem.position(), "minecraft:entity.iron_golem.damage", 2, 0.5);
+		Fx.particles(level, golem.position().add(0, 2.2, 0), "minecraft:angry_villager", 0.6, 0.1, 10);
+		Fx.trail(level, golem.getStringUUID(), "minecraft:flame", GOLEM_VOLLEYS * 4, 3);
 		for (int i = 0; i < GOLEM_VOLLEYS; i++) {
 			later(i * 4, () -> {
 				if (!golem.isAlive() || !target.isAlive() || golem.level() != level) {
@@ -234,6 +264,7 @@ public class ChaosMod implements ModInitializer {
 				Vec3 from = golem.position().add(0, 2.6, 0);
 				Vec3 dir = target.getEyePosition().subtract(from).normalize().scale(0.9);
 				run(level, from, fireworkCmd(from, dir, true, 40));
+				Fx.sound(level, from, "minecraft:entity.firework_rocket.launch", 2, 0.7);
 			});
 		}
 	}
@@ -260,6 +291,21 @@ public class ChaosMod implements ModInitializer {
 				+ "scale:[0.9f,0.9f,0.9f],translation:[-0.45f,-0.45f,-0.45f]}}");
 		run(level, c, "ride " + display + " mount " + chicken);
 		run(level, c, "effect give " + chicken + " speed " + (TABLE_RUN_SECONDS + 2) + " 3 true");
+
+		String near = "@a[x=" + n(c.x) + ",y=" + n(c.y) + ",z=" + n(c.z) + ",distance=..24]";
+		Fx.title(level, near, Fx.rainbow("ВЕРСТАК СБЕЖАЛ!", true), Fx.colored("у него выросли ноги", "yellow", false), 40);
+		Voice.chat(level, c, "§6<Верстак> §fШайтан алгыры! Не догонишь!");
+		Fx.particles(level, c.add(0, 0.5, 0), "minecraft:poof", 0.6, 0.05, 30);
+		Fx.sound(level, c, "minecraft:entity.chicken.egg", 2, 0.5);
+		Fx.sound(level, c, "minecraft:entity.goat.screaming.ambient", 2, 1.4);
+		Fx.trail(level, chicken.toString(), "minecraft:crit", TABLE_RUN_SECONDS * 20, 2);
+		for (int t = 20; t < TABLE_RUN_SECONDS * 20; t += 30) {
+			later(t, () -> {
+				if (level.getEntity(chicken) instanceof Mob mob) {
+					Fx.sound(level, mob.position(), "minecraft:entity.chicken.ambient", 1.5, 0.6);
+				}
+			});
+		}
 
 		// убегает от ближайшего игрока
 		for (int t = 0; t < TABLE_RUN_SECONDS * 20; t += 4) {
@@ -291,6 +337,8 @@ public class ChaosMod implements ModInitializer {
 			if (e != null) {
 				e.discard();
 			}
+			Fx.particles(level, Vec3.atCenterOf(end), "minecraft:happy_villager", 0.6, 0.1, 20);
+			Fx.sound(level, Vec3.atCenterOf(end), "minecraft:block.wood.place", 1.5, 0.8);
 			BlockState there = level.getBlockState(end);
 			if (there.isAir()) {
 				level.setBlock(end, Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
@@ -307,6 +355,20 @@ public class ChaosMod implements ModInitializer {
 	static void cowToSpace(ServerLevel level, Entity cow) {
 		Vec3 pos = cow.position();
 		run(level, pos, "effect give " + cow.getUUID() + " levitation 5 15 true");
+		String near = "@a[x=" + n(pos.x) + ",y=" + n(pos.y) + ",z=" + n(pos.z) + ",distance=..24]";
+		Fx.title(level, near, Fx.rainbow("КОРОВА В КОСМОС!", true), Fx.colored("3... 2... 1... ПУСК!", "aqua", true), 40);
+		Voice.chat(level, pos, "§6<Корова> §fМууу! Сәлам туганнарга, я в космос!");
+		Fx.sound(level, pos, "minecraft:entity.cow.hurt", 2, 0.5);
+		Fx.sound(level, pos, "minecraft:entity.firework_rocket.large_blast_far", 2, 0.6);
+		Fx.particles(level, pos, "minecraft:explosion", 1, 0, 3);
+		Fx.trail(level, cow.getStringUUID(), "minecraft:flame", 100, 4);
+		Fx.trail(level, cow.getStringUUID(), "minecraft:firework", 100, 2);
+		later(100, () -> {
+			if (cow.isAlive()) {
+				fireworkParty(level, cow.position().add(0, 2, 0), 5);
+				Fx.sound(level, cow.position(), "minecraft:entity.cow.ambient", 4, 1.8);
+			}
+		});
 		later(110, () -> {
 			if (cow.isAlive()) {
 				run(level, cow.position(), "effect give " + cow.getUUID() + " slow_falling 40 0 true");
@@ -315,53 +377,216 @@ public class ChaosMod implements ModInitializer {
 		fireworkParty(level, pos, 3);
 	}
 
-	// ====== Фича 4: рулетка хаоса ======
+	// ====== Фича 4: рулетка хаоса (плохое, странное и хорошее) ======
 
 	static void roulette(ServerLevel level, ServerPlayer p) {
 		ThreadLocalRandom r = ThreadLocalRandom.current();
 		Vec3 pos = p.position();
 		String who = p.getStringUUID();
 
-		switch (r.nextInt(8)) {
+		switch (r.nextInt(26)) {
+			// ---------- Хаос ----------
 			case 0 -> {
-				announce(p, "ТЫ ГИГАНТ!");
+				announce(p, "ТЫ ГИГАНТ!", "15 секунд величия");
+				Fx.weird(p);
+				Fx.soundTo(p, "minecraft:entity.ravager.roar", 1, 0.6);
 				run(level, pos, "attribute " + who + " minecraft:scale base set 4");
 				later(20 * 15, () -> run(level, p.position(), "attribute " + who + " minecraft:scale base set 1"));
 			}
 			case 1 -> {
-				announce(p, "КУРИНЫЙ ДОЖДЬ!");
-				for (int i = 0; i < 12; i++) {
-					Vec3 s = pos.add(r.nextDouble(-4, 4), 8, r.nextDouble(-4, 4));
-					run(level, s, "summon chicken " + n(s.x) + " " + n(s.y) + " " + n(s.z));
-				}
+				announce(p, "ТЫ КРОШКА!", "мир стал огромным");
+				Fx.weird(p);
+				Fx.soundTo(p, "minecraft:entity.bat.ambient", 1, 2);
+				run(level, pos, "attribute " + who + " minecraft:scale base set 0.25");
+				later(20 * 20, () -> run(level, p.position(), "attribute " + who + " minecraft:scale base set 1"));
 			}
 			case 2 -> {
-				announce(p, "ЛУННАЯ ГРАВИТАЦИЯ!");
-				run(level, pos, "effect give " + who + " jump_boost 25 6 true");
-				run(level, pos, "effect give " + who + " slow_falling 25 0 true");
+				announce(p, "КУРИНЫЙ ДОЖДЬ!", "небо кудахчет");
+				Fx.soundTo(p, "minecraft:entity.chicken.ambient", 1, 0.5);
+				for (int i = 0; i < 16; i++) {
+					Vec3 s = pos.add(r.nextDouble(-5, 5), 10 + r.nextDouble(4), r.nextDouble(-5, 5));
+					later(i * 3, () -> {
+						run(level, s, "summon chicken " + n(s.x) + " " + n(s.y) + " " + n(s.z));
+						Fx.particles(level, s, "minecraft:cloud", 0.3, 0.02, 6);
+					});
+				}
 			}
 			case 3 -> {
-				announce(p, "ЧТО-ТО ШИПИТ...");
-				Vec3 s = pos.add(r.nextDouble(-3, 3), 1, r.nextDouble(-3, 3));
-				run(level, s, "summon tnt " + n(s.x) + " " + n(s.y) + " " + n(s.z) + " {fuse:80s}");
+				announce(p, "ЛУННАЯ ГРАВИТАЦИЯ!", "прыгай!");
+				Fx.weird(p);
+				run(level, pos, "attribute " + who + " minecraft:gravity base set 0.01");
+				later(20 * 20, () -> run(level, p.position(), "attribute " + who + " minecraft:gravity base set 0.08"));
 			}
 			case 4 -> {
-				announce(p, "ФЕЙЕРВЕРК-ВЕЧЕРИНКА!");
-				fireworkParty(level, pos, 12);
+				announce(p, "ЧТО-ТО ШИПИТ...", "оглянись");
+				Vec3 s = pos.add(r.nextDouble(-3, 3), 1, r.nextDouble(-3, 3));
+				Fx.soundTo(p, "minecraft:entity.creeper.primed", 1, 0.8);
+				run(level, s, "summon tnt " + n(s.x) + " " + n(s.y) + " " + n(s.z) + " {fuse:80s}");
 			}
 			case 5 -> {
-				announce(p, "ЛЕВИТАЦИЯ!");
-				run(level, pos, "effect give " + who + " levitation 4 8 true");
+				announce(p, "ФЕЙК-КРИПЕР", "ш-ш-ш-ш... шутка!");
+				Fx.soundTo(p, "minecraft:entity.creeper.primed", 1.5, 0.9);
+				later(30, () -> {
+					Fx.soundTo(p, "minecraft:entity.generic.explode", 0.4, 1.8);
+					Fx.particles(level, p.position().add(0, 1, 0), "minecraft:heart", 1, 0.1, 12);
+				});
 			}
 			case 6 -> {
-				announce(p, "СКОРОСТЬ СВЕТА!");
+				announce(p, "ЛЕВИТАЦИЯ!", "держись за воздух");
+				Fx.weird(p);
+				run(level, pos, "effect give " + who + " levitation 4 8 true");
+				Fx.trail(level, who, "minecraft:end_rod", 80, 2);
+			}
+			case 7 -> {
+				announce(p, "ПРЫЖОК С НЕБЕС!", "парашют выдан");
+				Fx.soundTo(p, "minecraft:entity.phantom.swoop", 1, 0.8);
+				run(level, pos, "effect give " + who + " slow_falling 25 0 true");
+				run(level, pos, "tp " + who + " ~ ~30 ~");
+				Fx.trail(level, who, "minecraft:cloud", 120, 2);
+			}
+			case 8 -> {
+				announce(p, "ВЕРХ НОГАМИ!", "мобы перевернулись");
+				Fx.weird(p);
+				for (Mob m : level.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(24))) {
+					m.setCustomName(Component.literal("Dinnerbone"));
+				}
+			}
+			case 9 -> {
+				announce(p, "ОНО РЯДОМ...", "не шуми");
+				run(level, pos, "effect give " + who + " darkness 12 0 true");
+				for (int t = 0; t < 200; t += 25) {
+					later(t, () -> Fx.soundTo(p, "minecraft:entity.warden.heartbeat", 1.5, 1));
+				}
+				later(100, () -> Fx.soundTo(p, "minecraft:entity.warden.roar", 0.6, 1));
+			}
+			case 10 -> {
+				announce(p, "НАКОВАЛЬНЕПАД!", "смотри вверх");
+				for (int i = 0; i < 6; i++) {
+					Vec3 a = pos.add(r.nextDouble(-6, 6), 15, r.nextDouble(-6, 6));
+					if (a.distanceToSqr(pos.add(0, 15, 0)) < 4) {
+						continue;
+					}
+					later(i * 5, () -> run(level, a, "summon falling_block " + n(a.x) + " " + n(a.y) + " " + n(a.z)
+							+ " {BlockState:{Name:\"minecraft:anvil\"},DropItem:0b,Time:1}"));
+				}
+			}
+			case 11 -> {
+				announce(p, "РАДУЖНЫЕ ОВЦЫ!", "jeb_ одобряет");
+				Fx.soundTo(p, "minecraft:entity.sheep.ambient", 1, 1.5);
+				for (int i = 0; i < 6; i++) {
+					double a = 2 * Math.PI * i / 6;
+					Vec3 s = pos.add(3 * Math.cos(a), 0.5, 3 * Math.sin(a));
+					run(level, s, "summon sheep " + n(s.x) + " " + n(s.y) + " " + n(s.z) + " {CustomName:\"jeb_\"}");
+					Fx.particles(level, s, "minecraft:poof", 0.3, 0.02, 8);
+				}
+			}
+			// ---------- Безумие ----------
+			case 12 -> {
+				announce(p, "СКОРОСТЬ СВЕТА!", "Соник нервно курит");
+				Fx.weird(p);
 				run(level, pos, "effect give " + who + " speed 30 10 true");
 				run(level, pos, "effect give " + who + " glowing 30 0 true");
+				Fx.trail(level, who, "minecraft:electric_spark", 200, 3);
 			}
-			default -> {
-				announce(p, "ПОДПРЫГИВАЮЩИЙ СТРИМЕР!");
+			case 13 -> {
+				announce(p, "ПОДПРЫГИВАЮЩИЙ СТРИМЕР!", "боинг-боинг");
 				run(level, pos, "effect give " + who + " jump_boost 20 20 true");
 				run(level, pos, "effect give " + who + " slow_falling 20 0 true");
+				Fx.soundTo(p, "minecraft:entity.slime.jump", 1, 0.6);
+			}
+			case 14 -> {
+				announce(p, "ФЕЙЕРВЕРК-ВЕЧЕРИНКА!", "все смотрят на тебя");
+				fireworkParty(level, pos, 16);
+				Fx.soundTo(p, "minecraft:music_disc.pigstep", 0.5, 1);
+				later(20 * 10, () -> run(level, p.position(), "stopsound " + who + " record minecraft:music_disc.pigstep"));
+			}
+			// ---------- Подарки ----------
+			case 15 -> {
+				announce(p, "АЛМАЗНЫЙ ДОЖДЬ!", "собирай быстрее");
+				Fx.good(p);
+				int count = 4 + r.nextInt(5);
+				for (int i = 0; i < count; i++) {
+					Vec3 s = pos.add(r.nextDouble(-3, 3), 6, r.nextDouble(-3, 3));
+					later(i * 4, () -> {
+						run(level, s, "summon item " + n(s.x) + " " + n(s.y) + " " + n(s.z)
+								+ " {Item:{id:\"minecraft:diamond\",count:1},Glowing:1b}");
+						Fx.particles(level, s, "minecraft:end_rod", 0.2, 0.05, 6);
+					});
+				}
+			}
+			case 16 -> {
+				announce(p, "БЛАГОСЛОВЕНИЕ!", "ты непобедим 60 секунд");
+				Fx.good(p);
+				run(level, pos, "effect give " + who + " regeneration 60 1 true");
+				run(level, pos, "effect give " + who + " resistance 60 1 true");
+				run(level, pos, "effect give " + who + " strength 60 1 true");
+				run(level, pos, "effect give " + who + " haste 60 2 true");
+				run(level, pos, "effect give " + who + " absorption 60 3 true");
+			}
+			case 17 -> {
+				announce(p, "ЗОЛОТЫЕ ЯБЛОКИ!", "хрум-хрум");
+				Fx.good(p);
+				run(level, pos, "give " + who + " minecraft:golden_apple 4");
+				run(level, pos, "give " + who + " minecraft:enchanted_golden_apple 1");
+			}
+			case 18 -> {
+				announce(p, "ПОЛНОЕ ИСЦЕЛЕНИЕ!", "как новенький");
+				Fx.good(p);
+				run(level, pos, "effect give " + who + " instant_health 1 10 true");
+				run(level, pos, "effect give " + who + " saturation 1 20 true");
+				run(level, pos, "effect give " + who + " fire_resistance 120 0 true");
+			}
+			case 19 -> {
+				announce(p, "ФОНТАН ОПЫТА!", "+ куча уровней");
+				Fx.good(p);
+				for (int i = 0; i < 20; i++) {
+					later(i * 2, () -> {
+						Vec3 s = p.position().add(r.nextDouble(-1, 1), 3, r.nextDouble(-1, 1));
+						run(level, s, "summon experience_orb " + n(s.x) + " " + n(s.y) + " " + n(s.z) + " {Value:50s}");
+					});
+				}
+			}
+			case 20 -> {
+				announce(p, "ВЕРНЫЙ ПЁС!", "он теперь твой");
+				Fx.good(p);
+				Vec3 s = pos.add(1, 0.2, 0);
+				run(level, s, "summon wolf " + n(s.x) + " " + n(s.y) + " " + n(s.z) + " {Owner:" + uuidNbt(p.getUUID())
+						+ ",CustomName:\"Хаос-пёс\",CustomNameVisible:1b}");
+				Fx.particles(level, s, "minecraft:heart", 0.6, 0.1, 12);
+			}
+			case 21 -> {
+				announce(p, "МЕЧ ХАОСА!", "острота V, добыча III");
+				Fx.good(p);
+				run(level, pos, "give " + who + " minecraft:diamond_sword[enchantments={sharpness:5,looting:3,unbreaking:3},"
+						+ "custom_name={text:\"Меч Хаоса\",color:\"light_purple\",italic:false}] 1");
+			}
+			case 22 -> {
+				announce(p, "ВЕЗУНЧИК!", "изумруды и удача");
+				Fx.good(p);
+				run(level, pos, "give " + who + " minecraft:emerald 16");
+				run(level, pos, "effect give " + who + " luck 300 2 true");
+				run(level, pos, "effect give " + who + " hero_of_the_village 300 2 true");
+			}
+			case 23 -> {
+				announce(p, "ЭЧПОЧМАК-ДОЖДЬ!", "әни пекла");
+				Voice.say(level, pos, "salam", "Небо", "§b", "Сәлам туганнарга! Ловите эчпочмаки!");
+				for (int i = 0; i < 10; i++) {
+					Vec3 s = pos.add(r.nextDouble(-4, 4), 7, r.nextDouble(-4, 4));
+					later(i * 3, () -> {
+						run(level, s, "summon item " + n(s.x) + " " + n(s.y) + " " + n(s.z) + " {Item:" + Halal.food(r.nextInt(4)) + "}");
+						Fx.particles(level, s, "minecraft:happy_villager", 0.3, 0.05, 6);
+					});
+				}
+			}
+			case 24 -> {
+				announce(p, "САБАНТУЙ!", "внеочередной праздник");
+				Sabantuy.start(p);
+			}
+			default -> {
+				announce(p, "КРЫЛЬЯ!", "элитры на память");
+				Fx.good(p);
+				run(level, pos, "give " + who + " minecraft:elytra 1");
+				run(level, pos, "give " + who + " minecraft:firework_rocket 16");
 			}
 		}
 	}

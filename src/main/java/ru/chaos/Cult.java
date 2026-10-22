@@ -24,10 +24,16 @@ import net.minecraft.world.phys.Vec3;
 final class Cult {
 
 	// ====== НАСТРОЙКИ ======
-	/** Как называть героя в тексте. */
-	static final String NAME = "Magical";
+	/** Как называть героя в тексте (и его падежи). */
+	static final String NAME = "Мэджкл";
+	static final String NAME_DAT = "Мэджклу";
+	static final String NAME_GEN = "Мэджкла";
 	/** Ник для головы на алтаре (должен быть настоящим ником Minecraft, иначе будет голова Стива). */
 	static final String HEAD_PROFILE = "Magical";
+	/** Голова статуи — объёмная модель с фото (видна, если мод стоит и у игрока). false = обычная голова по нику. */
+	static final boolean PHOTO_HEAD = true;
+	/** Длина плясовой в тиках (чтобы крутить по кругу). */
+	static final int DANCE_TICKS = 20 * 27;
 	/** Через сколько тиков после старта сервера/мира первый культ (20*60*10 = 10 минут). */
 	static final int FIRST_DELAY_TICKS = 20 * 60 * 10;
 	/** Раз во сколько тиков культ повторяется (20*60*15 = 15 минут). */
@@ -38,12 +44,13 @@ final class Cult {
 	static final int RITUAL_SECONDS = 75;
 
 	private static final String[] CHANTS = {
-			"Слава " + NAME + "!",
+			"Слава " + NAME_DAT + "!",
 			NAME + ", ты наш свет!",
-			"О великий подписчик!",
+			"О великий " + NAME + "!",
 			"Чат пишет, " + NAME + " слышит!",
-			"Сабскрайб ради " + NAME + "!",
+			"Сәлам туганнарга от " + NAME_GEN + "!",
 			NAME + " видит всё!",
+			"Во имя " + NAME_GEN + " и эчпочмака!",
 			"Хмм... " + NAME + "... хмм-хмм!"
 	};
 
@@ -84,7 +91,7 @@ final class Cult {
 
 	static void start(ServerLevel level, ServerPlayer player) {
 		if (active) {
-			ChaosMod.announce(player, "Культ " + NAME + " уже собрался!");
+			ChaosMod.announce(player, "Культ " + NAME_GEN + " уже собрался!");
 			return;
 		}
 		active = true;
@@ -127,9 +134,13 @@ final class Cult {
 		Vec3 top = new Vec3(bx + 0.5, by + 1, bz + 0.5);
 		cmd(level, top, "summon armor_stand " + ChaosMod.n(top.x) + " " + ChaosMod.n(top.y) + " " + ChaosMod.n(top.z)
 				+ " {UUID:" + ChaosMod.uuidNbt(statue) + ",Invulnerable:1b,ShowArms:1b,"
-				+ "CustomName:\"" + NAME + " ВЕЛИЧАЙШИЙ\",CustomNameVisible:1b}");
-		cmd(level, top, "item replace entity " + statue + " armor.head with minecraft:player_head[profile=\""
-				+ HEAD_PROFILE + "\"]");
+				+ "CustomName:\"" + NAME.toUpperCase() + " ВЕЛИЧАЙШИЙ\",CustomNameVisible:1b}");
+		cmd(level, top, "item replace entity " + statue + " armor.head with " + (PHOTO_HEAD
+				? "minecraft:paper[item_model=\"chaosmod:magical_head\"]"
+				: "minecraft:player_head[profile=\"" + HEAD_PROFILE + "\"]"));
+		// голова по нику на постаменте перед статуей
+		cmd(level, center, "setblock " + bx + " " + by + " " + (bz - 1) + " minecraft:player_head[rotation=8]{profile:\""
+				+ HEAD_PROFILE + "\"}");
 		cmd(level, top, "item replace entity " + statue + " armor.chest with minecraft:golden_chestplate");
 		cmd(level, top, "item replace entity " + statue + " weapon.mainhand with minecraft:totem_of_undying");
 
@@ -142,20 +153,41 @@ final class Cult {
 			worshippers.add(id);
 			cmd(level, p, "summon villager " + ChaosMod.n(p.x) + " " + ChaosMod.n(p.y) + " " + ChaosMod.n(p.z)
 					+ " {UUID:" + ChaosMod.uuidNbt(id) + ",NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,"
-					+ "CustomName:\"Послушник " + NAME + "\"}");
+					+ "CustomName:\"Послушник " + NAME_GEN + "\"}");
 			cmd(level, p, "execute as " + id + " at @s run tp @s ~ ~ ~ facing " + ChaosMod.n(top.x) + " "
 					+ ChaosMod.n(top.y) + " " + ChaosMod.n(top.z));
 		}
 
 		// Эффект появления
-		cmd(level, center, "title @a title {text:\"КУЛЬТ " + NAME.toUpperCase() + " ПРОБУЖДАЕТСЯ\",color:\"gold\",bold:true}");
-		cmd(level, center, "title @a subtitle {text:\"Жители собрались на обряд...\",color:\"yellow\"}");
+		Fx.title(level, "@a", Fx.rainbow("КУЛЬТ " + NAME_GEN.toUpperCase() + " ПРОБУЖДАЕТСЯ", true),
+				Fx.colored("Жители собрались на обряд...", "yellow", false), 70);
 		cmd(level, center, "playsound minecraft:block.beacon.activate master @a " + ChaosMod.n(center.x) + " "
 				+ ChaosMod.n(center.y) + " " + ChaosMod.n(center.z) + " 4");
 		server.getPlayerList().broadcastSystemMessage(
-				Component.literal("§6[Культ] §eВ мире возник алтарь " + NAME + ". Жители собираются на поклонение!"),
+				Component.literal("§6[Культ] §eВ мире возник алтарь " + NAME_GEN + ". Жители собираются на поклонение!"),
 				false);
 		ChaosMod.fireworkParty(level, top, 8);
+
+		// Плясовая по кругу + шкала обряда
+		int totalTicks = RITUAL_SECONDS * 20;
+		for (int t = 0; t < totalTicks; t += DANCE_TICKS) {
+			ChaosMod.later(t, () -> Fx.sound(level, center, "chaosmod:music.cult_dance", 4, 1));
+		}
+		cmd(level, center, "bossbar remove chaosmod:cult");
+		cmd(level, center, "bossbar add chaosmod:cult " + Fx.rainbow("Обряд культа " + NAME_GEN, true));
+		cmd(level, center, "bossbar set chaosmod:cult color purple");
+		cmd(level, center, "bossbar set chaosmod:cult max " + totalTicks);
+		cmd(level, center, "bossbar set chaosmod:cult value " + totalTicks);
+		cmd(level, center, "bossbar set chaosmod:cult players @a");
+		for (int t = 20; t < totalTicks; t += 20) {
+			final int left = totalTicks - t;
+			ChaosMod.later(t, () -> {
+				cmd(level, center, "bossbar set chaosmod:cult value " + left);
+				Fx.particles(level, top.add(0, 2.5, 0), "minecraft:end_rod", 0.2, 0.15, 12);
+				Fx.particles(level, center.add(0, 0.5, 0), "minecraft:enchant", 3, 0.5, 40);
+				Fx.particles(level, center.add(0, 0.3, 0), "minecraft:soul_fire_flame", 3.5, 0.01, 8);
+			});
+		}
 
 		// Поклоны: каждые 15 тиков чередуем наклон вниз и прямо
 		int total = RITUAL_SECONDS * 20;
@@ -168,12 +200,19 @@ final class Cult {
 			});
 		}
 
-		// Песнопения и салюты
+		// Песнопения: хор голосом «Слава Мэджклу!» + остальные кричалки в чат
 		for (int t = 60; t < total; t += 80) {
+			final boolean choir = (t / 80) % 2 == 0;
 			ChaosMod.later(t, () -> {
-				String chant = CHANTS[ThreadLocalRandom.current().nextInt(CHANTS.length)];
-				server.getPlayerList().broadcastSystemMessage(
-						Component.literal("§7<Послушник " + NAME + "> §f" + chant), false);
+				if (choir) {
+					Voice.say(level, center, "cult_slava", "Хор послушников", "§7", "Слава " + NAME_DAT + "! Слава " + NAME_DAT + "!");
+				} else {
+					String chant = CHANTS[ThreadLocalRandom.current().nextInt(CHANTS.length)];
+					server.getPlayerList().broadcastSystemMessage(
+							Component.literal("§7<Послушник " + NAME_GEN + "> §f" + chant), false);
+					Fx.sound(level, center, "minecraft:entity.villager.celebrate", 3, 0.8);
+					Fx.sound(level, center, "minecraft:block.bell.use", 3, 0.7);
+				}
 			});
 		}
 		for (int t = 100; t < total; t += 100) {
@@ -189,7 +228,9 @@ final class Cult {
 				}
 			}
 			server.getPlayerList().broadcastSystemMessage(
-					Component.literal("§6[Культ] §eОбряд окончен. Алтарь " + NAME + " остался навеки."), false);
+					Component.literal("§6[Культ] §eОбряд окончен. Алтарь " + NAME_GEN + " остался навеки. Слава " + NAME_DAT + "!"), false);
+			cmd(level, center, "stopsound @a master chaosmod:music.cult_dance");
+			cmd(level, center, "bossbar remove chaosmod:cult");
 			active = false;
 		});
 	}
