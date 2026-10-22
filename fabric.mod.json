@@ -1,0 +1,19 @@
+{
+	"schemaVersion": 1,
+	"id": "chaosmod",
+	"version": "${version}",
+	"name": "Chaos Mod",
+	"description": "Абсолютная ересь: бешеные големы, убегающие верстаки и случайный хаос.",
+	"authors": ["Me"],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["ru.chaos.ChaosMod"]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.1",
+		"minecraft": "~26.1.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
