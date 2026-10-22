@@ -78,6 +78,7 @@ public class ChaosMod implements ModInitializer {
 		Halal.register();
 		Sabantuy.register();
 		Gear.register();
+		Mobs.register();
 		Selftest.register();
 		Dragon.register();
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -115,7 +116,10 @@ public class ChaosMod implements ModInitializer {
 					&& entity.getType() == EntityType.COW
 					&& player.getItemInHand(hand).isEmpty()
 					&& offCooldown(entity.getUUID(), 200)) {
-				cowToSpace(sl, entity);
+				if (player instanceof ServerPlayer sp) {
+					Mobs.firstHit(entity);
+					Mobs.cowTea(sl, sp, entity);
+				}
 			}
 			return InteractionResult.PASS;
 		});
@@ -421,33 +425,6 @@ public class ChaosMod implements ModInitializer {
 						+ " {Item:{id:\"minecraft:crafting_table\",count:1}}");
 			}
 		});
-	}
-
-	// ====== Фича 3: корова улетает в космос ======
-
-	static void cowToSpace(ServerLevel level, Entity cow) {
-		Vec3 pos = cow.position();
-		run(level, pos, "effect give " + cow.getUUID() + " levitation 5 15 true");
-		String near = "@a[x=" + n(pos.x) + ",y=" + n(pos.y) + ",z=" + n(pos.z) + ",distance=..24]";
-		Fx.title(level, near, Fx.rainbow("КОРОВА В КОСМОС!", true), Fx.colored("3... 2... 1... ПУСК!", "aqua", true), 40);
-		Voice.chat(level, pos, "§6<Корова> §fМууу! Сәлам туганнарга, я в космос!");
-		Fx.sound(level, pos, "minecraft:entity.cow.hurt", 2, 0.5);
-		Fx.sound(level, pos, "minecraft:entity.firework_rocket.large_blast_far", 2, 0.6);
-		Fx.particles(level, pos, "minecraft:explosion", 1, 0, 3);
-		Fx.trail(level, cow.getStringUUID(), "minecraft:flame", 100, 4);
-		Fx.trail(level, cow.getStringUUID(), "minecraft:firework", 100, 2);
-		later(100, () -> {
-			if (cow.isAlive()) {
-				fireworkParty(level, cow.position().add(0, 2, 0), 5);
-				Fx.sound(level, cow.position(), "minecraft:entity.cow.ambient", 4, 1.8);
-			}
-		});
-		later(110, () -> {
-			if (cow.isAlive()) {
-				run(level, cow.position(), "effect give " + cow.getUUID() + " slow_falling 40 0 true");
-			}
-		});
-		fireworkParty(level, pos, 3);
 	}
 
 	// ====== Фича 4: рулетка хаоса (плохое, странное и хорошее) ======

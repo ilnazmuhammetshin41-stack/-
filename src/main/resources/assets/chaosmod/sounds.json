@@ -182,5 +182,21 @@
     "stream": true
    }
   ]
+ },
+ "voice.cow_tea": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/cow_tea"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
+ },
+ "voice.creeper": {
+  "sounds": [
+   {
+    "name": "chaosmod:voice/creeper"
+   }
+  ],
+  "subtitle": "chaosmod.voice"
  }
 }

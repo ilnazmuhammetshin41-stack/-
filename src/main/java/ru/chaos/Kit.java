@@ -70,6 +70,15 @@ final class Kit {
 				+ "food={nutrition:20,saturation:20f},enchantment_glint_override=true]";
 	}
 
+	/** Чай с молоком от коровы: пьётся как мёд, лечит и даёт поглощение. */
+	static String tea() {
+		return "minecraft:honey_bottle[item_model=\"chaosmod:tea_milk\"," + name("Чай с молоком", "gold")
+				+ ",lore=[" + line("Подарок обиженной коровы.", "gray") + "," + line("Пей и не злись.", "gold") + "],"
+				+ "consumable={consume_seconds:1.0f,animation:\"drink\",on_consume_effects:[{type:\"minecraft:apply_effects\","
+				+ "effects:[{id:\"minecraft:regeneration\",duration:200,amplifier:1},{id:\"minecraft:absorption\",duration:600,amplifier:1}]}]},"
+				+ "enchantment_glint_override=true]";
+	}
+
 	/** Палка для конкурса «Разбей горшок». */
 	static String stick() {
 		return "minecraft:stick[" + name("Палка Сабантуя", "gold") + "]";
@@ -82,6 +91,7 @@ final class Kit {
 		l.add(certificate("Тест", 10));
 		l.add(dragonChicken());
 		l.add(stick());
+		l.add(tea());
 		for (int i = 0; i < 4; i++) {
 			l.add(Halal.foodGive(i));
 		}

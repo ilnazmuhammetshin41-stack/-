@@ -125,7 +125,8 @@ final class Surprises {
 						pigRocket(sl, sp, entity);
 					}
 				} else if (t == EntityType.SHEEP) {
-					if (fire(sp)) {
+					// первый удар по каждой овце срабатывает всегда
+					if (Mobs.firstHit(entity) || fire(sp)) {
 						if (ThreadLocalRandom.current().nextBoolean() && sp.getVehicle() == null) {
 							sheepRevenge(sl, sp, entity);
 						} else {
@@ -133,9 +134,9 @@ final class Surprises {
 						}
 					}
 				} else if (t == EntityType.COW) {
-					if (fire(sp)) {
-						ChaosMod.announce(sp, "КОРОВА УЛЕТАЕТ В КОСМОС!");
-						ChaosMod.cowToSpace(sl, entity);
+					// корова подкупает чаем; первый удар по каждой корове срабатывает всегда
+					if (Mobs.firstHit(entity) || fire(sp)) {
+						Mobs.cowTea(sl, sp, entity);
 					}
 				}
 			}
@@ -499,6 +500,10 @@ final class Surprises {
 
 	// ====== Месть овцы: лодка, поршень и свечка ======
 
+	private static String at(Vec3 v) {
+		return ChaosMod.n(v.x) + " " + ChaosMod.n(v.y) + " " + ChaosMod.n(v.z);
+	}
+
 	private static void sheepRevenge(ServerLevel level, ServerPlayer sp, Entity sheep) {
 		Vec3 pos = sp.position();
 		String who = sp.getStringUUID();
@@ -519,7 +524,7 @@ final class Surprises {
 
 		final int fdx = dx;
 		final int fdz = dz;
-		ChaosMod.announce(sp, "МЕСТЬ ОВЦЫ!", "поршневая терапия, 5 секунд");
+		ChaosMod.announce(sp, "МЕСТЬ ОВЦЫ!", "5 секунд поршня");
 		Voice.swear(level, sheep.position(), "Обиженная овца", "§f", 1.4);
 		ChaosMod.run(level, sheep.position(), "data merge entity " + su + " {NoAI:1b}");
 
@@ -530,18 +535,24 @@ final class Surprises {
 		ChaosMod.run(level, pos, "ride " + who + " mount " + boat);
 		Fx.particles(level, pos, "minecraft:poof", 0.8, 0.05, 20);
 
-		// поршень сзади, смотрит на игрока; свечка между ними
-		Vec3 base = pos.add(-dx * 1.6 - 0.5, 0, -dz * 1.6 - 0.5);
+		// поршень сзади (смотрит на игрока), на его головке крепится стержень Края: оба ездят вместе
+		Vec3 b0 = pos.add(-dx * 3.5 - 0.5, 0.15, -dz * 3.5 - 0.5);
 		UUID piston = UUID.randomUUID();
-		UUID candle = UUID.randomUUID();
-		String bp = ChaosMod.n(base.x) + " " + ChaosMod.n(base.y) + " " + ChaosMod.n(base.z);
-		ChaosMod.run(level, base, "summon block_display " + bp + " {UUID:" + ChaosMod.uuidNbt(piston)
-				+ ",block_state:{Name:\"minecraft:piston\",Properties:{facing:\"" + facing + "\"}}}");
-		Vec3 cBase = base.add(dx * 0.8, 0.25, dz * 0.8);
-		String cp = ChaosMod.n(cBase.x) + " " + ChaosMod.n(cBase.y) + " " + ChaosMod.n(cBase.z);
-		ChaosMod.run(level, cBase, "summon block_display " + cp + " {UUID:" + ChaosMod.uuidNbt(candle)
-				+ ",block_state:{Name:\"minecraft:white_candle\",Properties:{candles:\"1\",lit:\"true\"}},"
-				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],translation:[0f,0f,0f]}}");
+		UUID head = UUID.randomUUID();
+		UUID candle = UUID.randomUUID(); // стержень Края (имя переменной осталось от первой версии)
+		ChaosMod.run(level, b0, "summon block_display " + at(b0) + " {UUID:" + ChaosMod.uuidNbt(piston)
+				+ ",block_state:{Name:\"minecraft:piston\",Properties:{facing:\"" + facing + "\",extended:\"true\"}}}");
+		Vec3 h0 = b0.add(dx, 0, dz);
+		ChaosMod.run(level, h0, "summon block_display " + at(h0) + " {UUID:" + ChaosMod.uuidNbt(head)
+				+ ",block_state:{Name:\"minecraft:piston_head\",Properties:{facing:\"" + facing + "\",type:\"normal\",short:\"false\"}},"
+				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],"
+				+ "translation:[" + ChaosMod.n(-dx * 0.5) + "f,0f," + ChaosMod.n(-dz * 0.5) + "f]}}");
+		Vec3 r0 = b0.add(dx * 2, 0, dz * 2);
+		ChaosMod.run(level, r0, "summon block_display " + at(r0) + " {UUID:" + ChaosMod.uuidNbt(candle)
+				+ ",block_state:{Name:\"minecraft:end_rod\",Properties:{facing:\"" + facing + "\"}},"
+				+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],"
+				+ "translation:[" + ChaosMod.n(-dx * 0.5) + "f,0f," + ChaosMod.n(-dz * 0.5) + "f]}}");
+		Vec3 cBase = b0;
 
 		// овечка рядом и смотрит
 		Vec3 side = pos.add(dz * 1.8, 0, -dx * 1.8);
@@ -552,12 +563,12 @@ final class Surprises {
 		for (int t = 4; t < 104; t += 4) {
 			final boolean push = (t / 4) % 2 == 1;
 			ChaosMod.later(t, () -> {
-				double off = push ? 0.45 : 0;
-				ChaosMod.run(level, cBase, "data merge entity " + piston + " {block_state:{Name:\"minecraft:piston\",Properties:{facing:\""
-						+ facing + "\",extended:\"" + push + "\"}}}");
-				ChaosMod.run(level, cBase, "data merge entity " + candle + " {start_interpolation:0,interpolation_duration:2,"
-						+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],"
-						+ "translation:[" + ChaosMod.n(fdx * off) + "f,0f," + ChaosMod.n(fdz * off) + "f]}}");
+				double off = push ? 0 : -0.5;
+				String tr = "{start_interpolation:0,interpolation_duration:3,transformation:{left_rotation:[0f,0f,0f,1f],"
+						+ "right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],translation:["
+						+ ChaosMod.n(fdx * off) + "f,0f," + ChaosMod.n(fdz * off) + "f]}}";
+				ChaosMod.run(level, cBase, "data merge entity " + head + " " + tr);
+				ChaosMod.run(level, cBase, "data merge entity " + candle + " " + tr);
 				Fx.sound(level, cBase, push ? "minecraft:block.piston.extend" : "minecraft:block.piston.contract", 0.8, 1.2);
 			});
 		}
@@ -565,6 +576,7 @@ final class Surprises {
 
 		ChaosMod.later(108, () -> {
 			ChaosMod.run(level, Vec3.ZERO, "kill " + piston);
+			ChaosMod.run(level, Vec3.ZERO, "kill " + head);
 			ChaosMod.run(level, Vec3.ZERO, "kill " + candle);
 			ChaosMod.run(level, Vec3.ZERO, "ride " + who + " dismount");
 			ChaosMod.run(level, Vec3.ZERO, "kill " + boat);
