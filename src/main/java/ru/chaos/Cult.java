@@ -1,10 +1,14 @@
 package ru.chaos;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -32,6 +36,8 @@ final class Cult {
 	static final String HEAD_PROFILE = "Magical";
 	/** Голова статуи — объёмная модель с фото (видна, если мод стоит и у игрока). false = обычная голова по нику. */
 	static final boolean PHOTO_HEAD = true;
+	/** Громкость плясовой (голоса громче; 1 = как записано). */
+	static final double MUSIC_VOLUME = 0.7;
 	/** Длина плясовой в тиках (чтобы крутить по кругу). */
 	static final int DANCE_TICKS = 20 * 27;
 	/** Через сколько тиков после старта сервера/мира первый культ (20*60*10 = 10 минут). */
@@ -56,13 +62,68 @@ final class Cult {
 
 	private static boolean active = false;
 	private static long nextAt = 0;
+	/** Культ выключен командой /cult off (хранится в файле config/chaosmod-cult-off). */
+	private static boolean disabled = false;
+	/** Номер обряда: при отключении растёт, и все запланированные шаги старого обряда пропускаются. */
+	private static int generation = 0;
+	private static ServerLevel ritualLevel;
+	private static final List<UUID> RITUAL_WORSHIPPERS = new ArrayList<>();
+
+	private static final Path DISABLED_FLAG = FabricLoader.getInstance().getConfigDir().resolve("chaosmod-cult-off");
 
 	private Cult() {}
 
+	static boolean enabled() {
+		return !disabled;
+	}
+
+	/** Запланировать шаг обряда; если культ отключили, шаг не выполнится. */
+	private static void later(int ticks, Runnable r) {
+		final int g = generation;
+		ChaosMod.later(ticks, () -> {
+			if (g == generation) {
+				r.run();
+			}
+		});
+	}
+
+	private static void setDisabled(boolean value) {
+		disabled = value;
+		try {
+			if (value) {
+				Files.createDirectories(DISABLED_FLAG.getParent());
+				Files.writeString(DISABLED_FLAG, "культ Мэджкла отключён командой /cult off\n");
+			} else {
+				Files.deleteIfExists(DISABLED_FLAG);
+			}
+		} catch (IOException e) {
+			ChaosMod.LOGGER.warn("[chaosmod] не удалось сохранить настройку культа", e);
+		}
+	}
+
+	/** Немедленно остановить обряд: убрать жителей, шкалу и музыку. Алтарь и статуя остаются. */
+	private static void abort(MinecraftServer server) {
+		generation++;
+		active = false;
+		ServerLevel level = ritualLevel != null ? ritualLevel : server.overworld();
+		for (UUID id : RITUAL_WORSHIPPERS) {
+			Entity e = level.getEntity(id);
+			if (e != null) {
+				e.discard();
+			}
+		}
+		RITUAL_WORSHIPPERS.clear();
+		cmd(level, Vec3.ZERO, "stopsound @a * chaosmod:music.cult_dance");
+		cmd(level, Vec3.ZERO, "bossbar remove chaosmod:cult");
+	}
+
 	static void register() {
+		disabled = Files.exists(DISABLED_FLAG);
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			active = false;
 			nextAt = 0;
+			generation++;
+			RITUAL_WORSHIPPERS.clear();
 		});
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
@@ -74,7 +135,7 @@ final class Cult {
 			if (now >= nextAt) {
 				nextAt = now + REPEAT_TICKS;
 				List<ServerPlayer> players = server.getPlayerList().getPlayers();
-				if (!active && !players.isEmpty()) {
+				if (!disabled && !active && !players.isEmpty()) {
 					ServerPlayer p = players.get(ThreadLocalRandom.current().nextInt(players.size()));
 					start((ServerLevel) p.level(), p);
 				}
@@ -82,19 +143,38 @@ final class Cult {
 		});
 
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
-				dispatcher.register(Commands.literal("cult").executes(ctx -> {
-					ServerPlayer p = ctx.getSource().getPlayerOrException();
-					start((ServerLevel) p.level(), p);
-					return 1;
-				})));
+				dispatcher.register(Commands.literal("cult")
+						.executes(ctx -> {
+							ServerPlayer p = ctx.getSource().getPlayerOrException();
+							start((ServerLevel) p.level(), p);
+							return 1;
+						})
+						.then(Commands.literal("off").executes(ctx -> {
+							setDisabled(true);
+							abort(ctx.getSource().getServer());
+							ctx.getSource().sendSuccess(() -> Component.literal(
+									"§6[Культ] §eКульт " + NAME_GEN + " отключён навсегда (и после перезапуска). Включить: /cult on"), true);
+							return 1;
+						}))
+						.then(Commands.literal("on").executes(ctx -> {
+							setDisabled(false);
+							ctx.getSource().sendSuccess(() -> Component.literal("§6[Культ] §eКульт " + NAME_GEN + " снова включён."), true);
+							return 1;
+						}))));
 	}
 
 	static void start(ServerLevel level, ServerPlayer player) {
+		if (disabled) {
+			ChaosMod.hint(player, "§cКульт " + NAME_GEN + " отключён (/cult on, чтобы включить)");
+			return;
+		}
 		if (active) {
 			ChaosMod.announce(player, "Культ " + NAME_GEN + " уже собрался!");
 			return;
 		}
 		active = true;
+		ritualLevel = level;
+		RITUAL_WORSHIPPERS.clear();
 		MinecraftServer server = level.getServer();
 
 		// Место: 14 блоков перед игроком
@@ -151,6 +231,7 @@ final class Cult {
 			Vec3 p = new Vec3(bx + 0.5 + 3 * Math.cos(a), by, bz + 0.5 + 3 * Math.sin(a));
 			UUID id = UUID.randomUUID();
 			worshippers.add(id);
+			RITUAL_WORSHIPPERS.add(id);
 			cmd(level, p, "summon villager " + ChaosMod.n(p.x) + " " + ChaosMod.n(p.y) + " " + ChaosMod.n(p.z)
 					+ " {UUID:" + ChaosMod.uuidNbt(id) + ",NoAI:1b,Invulnerable:1b,PersistenceRequired:1b,"
 					+ "CustomName:\"Послушник " + NAME_GEN + "\"}");
@@ -171,7 +252,7 @@ final class Cult {
 		// Плясовая по кругу + шкала обряда
 		int totalTicks = RITUAL_SECONDS * 20;
 		for (int t = 0; t < totalTicks; t += DANCE_TICKS) {
-			ChaosMod.later(t, () -> Fx.sound(level, center, "chaosmod:music.cult_dance", 4, 1));
+			later(t, () -> Fx.soundCat(level, center, "chaosmod:music.cult_dance", "music", MUSIC_VOLUME, 1));
 		}
 		cmd(level, center, "bossbar remove chaosmod:cult");
 		cmd(level, center, "bossbar add chaosmod:cult " + Fx.rainbow("Обряд культа " + NAME_GEN, true));
@@ -181,7 +262,7 @@ final class Cult {
 		cmd(level, center, "bossbar set chaosmod:cult players @a");
 		for (int t = 20; t < totalTicks; t += 20) {
 			final int left = totalTicks - t;
-			ChaosMod.later(t, () -> {
+			later(t, () -> {
 				cmd(level, center, "bossbar set chaosmod:cult value " + left);
 				Fx.particles(level, top.add(0, 2.5, 0), "minecraft:end_rod", 0.2, 0.15, 12);
 				Fx.particles(level, center.add(0, 0.5, 0), "minecraft:enchant", 3, 0.5, 40);
@@ -193,7 +274,7 @@ final class Cult {
 		int total = RITUAL_SECONDS * 20;
 		for (int t = 10; t < total; t += 15) {
 			final boolean bow = (t / 15) % 2 == 0;
-			ChaosMod.later(t, () -> {
+			later(t, () -> {
 				for (UUID id : worshippers) {
 					cmd(level, center, "execute as " + id + " at @s run tp @s ~ ~ ~ ~ " + (bow ? "70" : "0"));
 				}
@@ -203,7 +284,7 @@ final class Cult {
 		// Песнопения: хор голосом «Слава Мэджклу!» + остальные кричалки в чат
 		for (int t = 60; t < total; t += 80) {
 			final boolean choir = (t / 80) % 2 == 0;
-			ChaosMod.later(t, () -> {
+			later(t, () -> {
 				if (choir) {
 					Voice.say(level, center, "cult_slava", "Хор послушников", "§7", "Слава " + NAME_DAT + "! Слава " + NAME_DAT + "!");
 				} else {
@@ -216,11 +297,11 @@ final class Cult {
 			});
 		}
 		for (int t = 100; t < total; t += 100) {
-			ChaosMod.later(t, () -> ChaosMod.fireworkParty(level, top, 3));
+			later(t, () -> ChaosMod.fireworkParty(level, top, 3));
 		}
 
 		// Конец обряда: жители расходятся, алтарь остаётся навсегда
-		ChaosMod.later(total, () -> {
+		later(total, () -> {
 			for (UUID id : worshippers) {
 				Entity e = level.getEntity(id);
 				if (e != null) {
@@ -229,9 +310,10 @@ final class Cult {
 			}
 			server.getPlayerList().broadcastSystemMessage(
 					Component.literal("§6[Культ] §eОбряд окончен. Алтарь " + NAME_GEN + " остался навеки. Слава " + NAME_DAT + "!"), false);
-			cmd(level, center, "stopsound @a master chaosmod:music.cult_dance");
+			cmd(level, center, "stopsound @a * chaosmod:music.cult_dance");
 			cmd(level, center, "bossbar remove chaosmod:cult");
 			active = false;
+			RITUAL_WORSHIPPERS.clear();
 		});
 	}
 

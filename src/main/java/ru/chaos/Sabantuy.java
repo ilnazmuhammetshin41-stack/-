@@ -234,7 +234,7 @@ final class Sabantuy {
 		Fx.title(level, p.getStringUUID(), Fx.rainbow("САБАНТУЙ!", true), Fx.colored(c.kind.title + " (" + label.toLowerCase() + ")", "green", true), 50);
 		p.sendSystemMessage(Component.literal("§a§l✦ САБАНТУЙ! ✦ §r§7[" + label + "] §e" + c.kind.title + " §7— " + c.kind.rules));
 		Voice.say(level, p.position(), "sabantuy", "Ведущий Сабантуя", "§a", "Сабантуй башлана! " + c.kind.rules);
-		Fx.soundTo(p, "chaosmod:music.cult_dance", 0.8, 1);
+		Fx.soundToCat(p, "chaosmod:music.cult_dance", "music", Cult.MUSIC_VOLUME, 1);
 		ChaosMod.fireworkParty(level, p.position(), 5);
 
 		// 3 секунды на подготовку
@@ -359,7 +359,7 @@ final class Sabantuy {
 		ACTIVE.remove(p.getUUID());
 		ServerLevel level = (ServerLevel) p.level();
 		String who = p.getStringUUID();
-		ChaosMod.run(level, p.position(), "stopsound " + who + " master chaosmod:music.cult_dance");
+		ChaosMod.run(level, p.position(), "stopsound " + who + " * chaosmod:music.cult_dance");
 
 		// уборка
 		switch (c.kind) {

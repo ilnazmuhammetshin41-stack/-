@@ -87,7 +87,7 @@ final class Dragon {
 		ChaosMod.later(190, () -> {
 			for (ServerPlayer p : level.players()) {
 				String who = p.getStringUUID();
-				Fx.soundTo(p, "chaosmod:music.cult_dance", 1, 1);
+				Fx.soundToCat(p, "chaosmod:music.cult_dance", "music", Cult.MUSIC_VOLUME, 1);
 				Fx.good(p);
 				ChaosMod.fireworkParty(level, p.position(), 16);
 				ChaosMod.run(level, p.position(), "give " + who + " " + Kit.dragonChicken() + " 16");

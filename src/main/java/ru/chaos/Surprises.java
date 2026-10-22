@@ -61,7 +61,7 @@ final class Surprises {
 				EntityType<?> t = entity.getType();
 				if (t == EntityType.VILLAGER || t == EntityType.WANDERING_TRADER) {
 					int count = TRADES.merge(sp.getUUID(), 1, Integer::sum);
-					if (count % TRADES_FOR_CULT == 0) {
+					if (count % TRADES_FOR_CULT == 0 && Cult.enabled()) {
 						Cult.start(sl, sp);
 					} else if (fire(sp)) {
 						villager(sl, sp, entity);

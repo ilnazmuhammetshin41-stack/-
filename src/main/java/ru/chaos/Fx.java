@@ -88,15 +88,24 @@ final class Fx {
 	// ====== Звуки ======
 
 	static void sound(ServerLevel level, Vec3 pos, String sound, double volume, double pitch) {
-		ChaosMod.run(level, pos, "playsound " + sound + " master @a " + ChaosMod.n(pos.x) + " " + ChaosMod.n(pos.y) + " "
+		soundCat(level, pos, sound, "master", volume, pitch);
+	}
+
+	/** category: master, music, voice, ... (у голоса и музыки в настройках звука свои ползунки). */
+	static void soundCat(ServerLevel level, Vec3 pos, String sound, String category, double volume, double pitch) {
+		ChaosMod.run(level, pos, "playsound " + sound + " " + category + " @a " + ChaosMod.n(pos.x) + " " + ChaosMod.n(pos.y) + " "
 				+ ChaosMod.n(pos.z) + " " + ChaosMod.n(volume) + " " + ChaosMod.n(pitch));
 	}
 
 	/** Звук прямо в уши одному игроку. */
 	static void soundTo(ServerPlayer p, String sound, double volume, double pitch) {
+		soundToCat(p, sound, "master", volume, pitch);
+	}
+
+	static void soundToCat(ServerPlayer p, String sound, String category, double volume, double pitch) {
 		ServerLevel level = (ServerLevel) p.level();
 		ChaosMod.run(level, p.position(), "execute as " + p.getStringUUID() + " at @s run playsound " + sound
-				+ " master @s ~ ~ ~ " + ChaosMod.n(volume) + " " + ChaosMod.n(pitch) + " 1");
+				+ " " + category + " @s ~ ~ ~ " + ChaosMod.n(volume) + " " + ChaosMod.n(pitch) + " 1");
 	}
 
 	// ====== Частицы ======

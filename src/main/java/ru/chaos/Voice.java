@@ -37,7 +37,9 @@ final class Voice {
 	 * @param pitch   высота голоса (1 = как записано)
 	 */
 	static void say(ServerLevel level, Vec3 pos, String key, String speaker, String color, String text, double pitch) {
-		Fx.sound(level, pos, "chaosmod:voice." + key, 4, pitch);
+		// два раза подряд: громкость складывается, голос перекрывает музыку и шум
+		Fx.soundCat(level, pos, "chaosmod:voice." + key, "voice", 4, pitch);
+		Fx.soundCat(level, pos, "chaosmod:voice." + key, "voice", 4, pitch);
 		chat(level, pos, color + "<" + speaker + "> §f" + text);
 	}
 
