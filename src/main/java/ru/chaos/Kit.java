@@ -32,7 +32,7 @@ final class Kit {
 		try {
 			CommandBuildContext ctx = Commands.createValidationContext(level.registryAccess());
 			ItemInput input = ItemArgument.item(ctx).parse(new StringReader(itemString));
-			ItemStack stack = input.createItemStack(count, false);
+			ItemStack stack = input.createItemStack(count);
 			if (!p.getInventory().add(stack) && !stack.isEmpty()) {
 				p.drop(stack, false);
 			}
