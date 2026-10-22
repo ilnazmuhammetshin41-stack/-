@@ -10,15 +10,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Arrange files
-        run: |
-          mkdir -p src/main/java/ru/chaos src/main/resources
-          for f in ChaosMod.java Cult.java Surprises.java; do
-            [ -f "$f" ] && mv "$f" src/main/java/ru/chaos/
-          done
-          [ -f fabric.mod.json ] && mv fabric.mod.json src/main/resources/
-          true
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
