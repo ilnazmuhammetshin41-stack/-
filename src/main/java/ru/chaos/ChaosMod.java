@@ -20,6 +20,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -190,7 +191,7 @@ public class ChaosMod implements ModInitializer {
 	}
 
 	static void announce(ServerPlayer p, String text) {
-		p.displayClientMessage(Component.literal(text), true);
+		p.connection.send(new ClientboundSetActionBarTextPacket(Component.literal(text)));
 	}
 
 	private static final String[] SHAPES = {"small_ball", "large_ball", "star", "creeper", "burst"};
