@@ -517,6 +517,8 @@ final class Surprises {
 			facing = dz > 0 ? "south" : "north";
 		}
 
+		final int fdx = dx;
+		final int fdz = dz;
 		ChaosMod.announce(sp, "МЕСТЬ ОВЦЫ!", "поршневая терапия, 5 секунд");
 		Voice.swear(level, sheep.position(), "Обиженная овца", "§f", 1.4);
 		ChaosMod.run(level, sheep.position(), "data merge entity " + su + " {NoAI:1b}");
@@ -555,7 +557,7 @@ final class Surprises {
 						+ facing + "\",extended:\"" + push + "\"}}}");
 				ChaosMod.run(level, cBase, "data merge entity " + candle + " {start_interpolation:0,interpolation_duration:2,"
 						+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],"
-						+ "translation:[" + ChaosMod.n(dx * off) + "f,0f," + ChaosMod.n(dz * off) + "f]}}");
+						+ "translation:[" + ChaosMod.n(fdx * off) + "f,0f," + ChaosMod.n(fdz * off) + "f]}}");
 				Fx.sound(level, cBase, push ? "minecraft:block.piston.extend" : "minecraft:block.piston.contract", 0.8, 1.2);
 			});
 		}
