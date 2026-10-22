@@ -139,7 +139,7 @@ final class Gear {
 	/** Сколько призов игрок уже получил (хранится в тегах игрока, переживает перезапуск). */
 	static int prizesTaken(ServerPlayer p) {
 		int n = 0;
-		while (p.getTags().contains(TAG_PREFIX + n)) {
+		while (p.entityTags().contains(TAG_PREFIX + n)) {
 			n++;
 		}
 		return n;

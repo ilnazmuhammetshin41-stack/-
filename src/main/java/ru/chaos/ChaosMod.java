@@ -16,6 +16,7 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -184,7 +185,27 @@ public class ChaosMod implements ModInitializer {
 	static void runFor(ServerPlayer p, String command) {
 		MinecraftServer server = ((ServerLevel) p.level()).getServer();
 		CommandSourceStack src = server.createCommandSourceStack()
-				.withSource(p)
+				.withSource(new CommandSource() {
+					@Override
+					public void sendSystemMessage(Component message) {
+						p.sendSystemMessage(message);
+					}
+
+					@Override
+					public boolean acceptsSuccess() {
+						return true;
+					}
+
+					@Override
+					public boolean acceptsFailure() {
+						return true;
+					}
+
+					@Override
+					public boolean shouldInformAdmins() {
+						return false;
+					}
+				})
 				.withLevel((ServerLevel) p.level())
 				.withPosition(p.position());
 		server.getCommands().performPrefixedCommand(src, command);
