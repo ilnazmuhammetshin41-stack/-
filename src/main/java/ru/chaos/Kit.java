@@ -67,6 +67,15 @@ final class Kit {
 				+ "],food={nutrition:" + f[3] + ",saturation:" + f[4] + "f}]";
 	}
 
+	/** Еда для /summon item {Item:...}. */
+	static String foodNbt(int kind) {
+		String[] f = FOOD[kind % FOOD.length];
+		return "{id:\"minecraft:" + f[0] + "\",count:1,components:{\"minecraft:item_model\":\"chaosmod:" + f[5] + "\","
+				+ "\"minecraft:custom_name\":" + Fx.colored(f[1], "gold", true).replace("}", ",italic:false}") + ","
+				+ "\"minecraft:lore\":[" + Fx.colored(f[2], "gray", false).replace("}", ",italic:false}") + "],"
+				+ "\"minecraft:food\":{nutrition:" + f[3] + ",saturation:" + f[4] + "f}}}";
+	}
+
 	static void giveFood(ServerPlayer p, int kind, int count) {
 		give(p, foodGive(kind), count);
 	}

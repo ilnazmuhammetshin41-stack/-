@@ -30,12 +30,13 @@ jobs:
         continue-on-error: true
         env:
           CHAOSMOD_SELFTEST: "1"
+          CHAOSMOD_TWITCH_TEST: "1"
         run: |
           mkdir -p run
           echo "eula=true" > run/eula.txt
           printf 'online-mode=false\ngenerate-structures=false\nview-distance=2\nsimulation-distance=2\n' > run/server.properties
           timeout 600 gradle runServer --no-daemon 2>&1 | tee server.log
-          grep -E "SELFTEST (FAIL|DONE)" server.log
+          grep -E "SELFTEST (FAIL|DONE|CRASH)|TWITCH LIVE|Дар предков" server.log || true
           grep -q "SELFTEST DONE total=[0-9]* failures=0" server.log
 
       - name: Read version

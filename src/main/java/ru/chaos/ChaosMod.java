@@ -59,11 +59,33 @@ public class ChaosMod implements ModInitializer {
 		TASKS.add(new Task(now + delayTicks, r));
 	}
 
+	/** Что нужно вернуть как было при выключении сервера (масштаб игрока, оживший блок и т.п.). */
+	private static final List<Runnable> ON_STOP = new ArrayList<>();
+
+	static void onStop(Runnable r) {
+		ON_STOP.add(r);
+	}
+
 	@Override
 	public void onInitialize() {
 		ServerTickEvents.END_SERVER_TICK.register(this::onTick);
+		Config.load();
 		Gear.register();
+		Curses.register();
+		LivingBlocks.register();
+		Shame.register();
+		Votes.register();
 		Selftest.register();
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			for (Runnable r : new ArrayList<>(ON_STOP)) {
+				try {
+					r.run();
+				} catch (Exception e) {
+					LOGGER.warn("[chaosmod] не удалось вернуть как было: {}", e.toString());
+				}
+			}
+			ON_STOP.clear();
+		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			TASKS.clear();
 			COOLDOWNS.clear();

@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
@@ -24,8 +25,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Божественный татарский сет. Выдаётся за победы на Сабантуе (по порядку), даёт силы,
- * а полный комплект брони — «Силу Сабантуя» и воскрешение «Духом предков».
+ * Татарский сет предков. Предметы выпадают по одному и в случайном порядке (событие чата «Дар предков»),
+ * силы скромные: игра рассчитана на долгое прохождение. Полный комплект брони даёт небольшую «Силу предков»
+ * и редкое воскрешение «Духом предков».
  */
 final class Gear {
 
@@ -38,11 +40,15 @@ final class Gear {
 	static final String SHIELD = "Калкан предков";
 	static final String BOW = "Ук Шүрәле";
 
-	/** Как часто «Дух предков» может спасти от смерти (тики). */
-	static final int REVIVE_COOLDOWN = 20 * 60 * 4;
+	/** Как часто «Дух предков» может спасти от смерти (тики): раз в 20 минут. */
+	static final int REVIVE_COOLDOWN = 20 * 60 * 20;
+
+	private static final String GOT_PREFIX = "chaos_got_";
 
 	private static final Map<UUID, Long> REVIVED_AT = new HashMap<>();
 	private static final Map<UUID, Boolean> HAD_FULL_SET = new HashMap<>();
+	/** Когда в последний раз выпадал предмет сета (тики мира). */
+	private static long lastGrantAt = -1;
 
 	private Gear() {}
 
@@ -77,144 +83,133 @@ final class Gear {
 	private static String armorAttrs(String slot, String id, double armor, String... extra) {
 		List<String> a = new ArrayList<>();
 		a.add(attr("armor", armor, "add_value", slot, id + "_armor"));
-		a.add(attr("armor_toughness", 3, "add_value", slot, id + "_tough"));
-		a.add(attr("knockback_resistance", 0.1, "add_value", slot, id + "_kb"));
 		for (String e : extra) {
 			a.add(e);
 		}
 		return "attribute_modifiers=[" + String.join(",", a) + "]";
 	}
 
-	/** Описание: название, предмет для give, строки описания для чата. */
-	private record Prize(String title, String give, String[] about) {}
+	/** key: имя для тега игрока; give: строка предмета; about: что умеет (для чата). */
+	private record Prize(String key, String title, String give, String[] about) {}
 
 	private static final List<Prize> PRIZES = new ArrayList<>();
 
 	static {
-		PRIZES.add(new Prize(PICKAXE, "minecraft:netherite_pickaxe[" + model("pickaxe_alyp") + "," + name(PICKAXE, "aqua") + ","
-				+ lore("Кирка великана Алыпа.", "Копает как экскаватор, удачи III.", "Сила: скорость V, бесконечная прочность")
-				+ ",enchantments={efficiency:5,fortune:3},unbreakable={},enchantment_glint_override=true]",
-				new String[] {"копает почти мгновенно", "удача III на алмазы", "никогда не ломается"}));
-		PRIZES.add(new Prize(TUBETEY, "minecraft:leather_helmet[" + model("tubetey") + "," + name(TUBETEY, "gold") + ","
-				+ lore("Тюбетейка деда. Видит сквозь камень.", "Ночное зрение, дыхание под водой, +2 сердца",
-						"Сила: подсвечивает алмазы и древние обломки рядом. Команда /yul")
-				+ ",dyed_color=1993264,unbreakable={},enchantment_glint_override=true,"
-				+ "enchantments={protection:4,respiration:3,aqua_affinity:1},"
-				+ armorAttrs("head", "tubetey", 4, attr("max_health", 4, "add_value", "head", "tubetey_hp"),
-						attr("oxygen_bonus", 3, "add_value", "head", "tubetey_air")) + "]",
-				new String[] {"ночное зрение и дыхание под водой", "+2 сердечка", "подсвечивает алмазы сквозь стены",
-						"команда /yul показывает путь к крепости/порталу"}));
-		PRIZES.add(new Prize(SABLE, "minecraft:netherite_sword[" + model("sable_batyr") + "," + name(SABLE, "red") + ","
-				+ lore("Сабля победителя Сабантуя.", "Сила: острота V, огонь II, добыча III")
-				+ ",enchantments={sharpness:5,fire_aspect:2,looting:3,sweeping_edge:3},unbreakable={},"
-				+ "enchantment_glint_override=true]",
-				new String[] {"острота V, огонь, добыча III", "никогда не ломается"}));
-		PRIZES.add(new Prize(CHABATA, "minecraft:leather_boots[" + model("chabata") + "," + name(CHABATA, "yellow") + ","
-				+ lore("Плетёные лапти. Лёгкие как ветер.", "Сила: нет урона от падения, скорость, автоподъём на блоки")
-				+ ",dyed_color=13148256,unbreakable={},enchantment_glint_override=true,"
-				+ "enchantments={protection:4,feather_falling:4,depth_strider:3,soul_speed:3},"
-				+ armorAttrs("feet", "chabata", 4, attr("safe_fall_distance", 256, "add_value", "feet", "chabata_fall"),
-						attr("movement_speed", 0.3, "add_multiplied_base", "feet", "chabata_speed"),
-						attr("step_height", 0.6, "add_value", "feet", "chabata_step")) + "]",
-				new String[] {"никакого урона от падения", "+30% скорости", "сам запрыгивает на блоки"}));
-		PRIZES.add(new Prize(KAMZUL, "minecraft:leather_chestplate[" + model("kamzul") + "," + name(KAMZUL, "dark_red") + ","
-				+ lore("Расшитый камзул батыра.", "+5 сердец, регенерация, сопротивление урону")
-				+ ",dyed_color=9116186,unbreakable={},enchantment_glint_override=true,"
-				+ "enchantments={protection:4,thorns:3},"
-				+ armorAttrs("chest", "kamzul", 9, attr("max_health", 10, "add_value", "chest", "kamzul_hp")) + "]",
-				new String[] {"+5 сердечек", "постоянная регенерация", "сопротивление урону"}));
-		PRIZES.add(new Prize(CHALBAR, "minecraft:leather_leggings[" + model("chalbar") + "," + name(CHALBAR, "blue") + ","
-				+ lore("Штаны богатыря. Огонь их боится.", "Сила: не горишь в лаве и огне")
-				+ ",dyed_color=1714795,unbreakable={},enchantment_glint_override=true,"
-				+ "enchantments={fire_protection:4,swift_sneak:3},"
-				+ armorAttrs("legs", "chalbar", 7, attr("burning_time", -1, "add_multiplied_total", "legs", "chalbar_burn"))
+		PRIZES.add(new Prize("pickaxe", PICKAXE, "minecraft:diamond_pickaxe[" + model("pickaxe_alyp") + "," + name(PICKAXE, "aqua") + ","
+				+ lore("Кирка великана Алыпа.", "Эффективность III, удача II.", "Ломается, как обычная.")
+				+ ",enchantments={efficiency:3,fortune:2}]",
+				new String[] {"быстрее копает", "удача II на руды"}));
+		PRIZES.add(new Prize("tubetey", TUBETEY, "minecraft:leather_helmet[" + model("tubetey") + "," + name(TUBETEY, "gold") + ","
+				+ lore("Тюбетейка деда.", "Ночное зрение, +1 сердце.", "Иногда подсвечивает алмазы рядом. Команда /yul")
+				+ ",dyed_color=1993264,enchantments={protection:2},"
+				+ armorAttrs("head", "tubetey", 2, attr("max_health", 2, "add_value", "head", "tubetey_hp")) + "]",
+				new String[] {"ночное зрение", "+1 сердце", "редко подсвечивает алмазы рядом", "/yul показывает путь к крепости"}));
+		PRIZES.add(new Prize("sable", SABLE, "minecraft:diamond_sword[" + model("sable_batyr") + "," + name(SABLE, "red") + ","
+				+ lore("Сабля батыра.", "Острота III, огонь I, добыча II.")
+				+ ",enchantments={sharpness:3,fire_aspect:1,looting:2}]",
+				new String[] {"острота III, огонь, добыча II"}));
+		PRIZES.add(new Prize("chabata", CHABATA, "minecraft:leather_boots[" + model("chabata") + "," + name(CHABATA, "yellow") + ","
+				+ lore("Плетёные лапти.", "Мягкое падение (+6 блоков), чуть быстрее.")
+				+ ",dyed_color=13148256,enchantments={protection:2},"
+				+ armorAttrs("feet", "chabata", 2, attr("safe_fall_distance", 6, "add_value", "feet", "chabata_fall"),
+						attr("movement_speed", 0.1, "add_multiplied_base", "feet", "chabata_speed"),
+						attr("step_height", 0.4, "add_value", "feet", "chabata_step")) + "]",
+				new String[] {"падаешь с высоты на 6 блоков больше без урона", "+10% скорости", "шагаешь на блок выше"}));
+		PRIZES.add(new Prize("kamzul", KAMZUL, "minecraft:leather_chestplate[" + model("kamzul") + "," + name(KAMZUL, "dark_red") + ","
+				+ lore("Расшитый камзул.", "+2 сердца.")
+				+ ",dyed_color=9116186,enchantments={protection:2},"
+				+ armorAttrs("chest", "kamzul", 5, attr("max_health", 4, "add_value", "chest", "kamzul_hp")) + "]",
+				new String[] {"+2 сердца"}));
+		PRIZES.add(new Prize("chalbar", CHALBAR, "minecraft:leather_leggings[" + model("chalbar") + "," + name(CHALBAR, "blue") + ","
+				+ lore("Штаны богатыря.", "Огонь и лава жгут слабее.")
+				+ ",dyed_color=1714795,enchantments={fire_protection:4},"
+				+ armorAttrs("legs", "chalbar", 4, attr("burning_time", -0.5, "add_multiplied_total", "legs", "chalbar_burn"))
 				+ "]",
-				new String[] {"полная защита от лавы и огня", "можно плавать в лаве в Аду"}));
-		PRIZES.add(new Prize(SHIELD, "minecraft:shield[" + name(SHIELD, "green") + ","
-				+ lore("Щит в цветах Татарстана.", "Сила: в левой руке даёт запас здоровья")
+				new String[] {"огонь горит вдвое короче", "защита от огня IV"}));
+		PRIZES.add(new Prize("shield", SHIELD, "minecraft:shield[" + name(SHIELD, "green") + ","
+				+ lore("Щит в цветах Татарстана.", "В левой руке иногда даёт запас здоровья.")
 				+ ",base_color=\"green\",banner_patterns=[{pattern:\"minecraft:half_horizontal_bottom\",color:\"red\"},"
-				+ "{pattern:\"minecraft:stripe_middle\",color:\"white\"}],unbreakable={},enchantment_glint_override=true]",
-				new String[] {"в левой руке: +4 жёлтых сердца", "никогда не ломается"}));
-		PRIZES.add(new Prize(BOW, "minecraft:bow[" + model("bow_shurale") + "," + name(BOW, "dark_green") + ","
-				+ lore("Лук лесного духа Шүрәле.", "Сила: бесконечные огненные стрелы, мощь V")
-				+ ",enchantments={power:5,punch:2,flame:1,infinity:1},unbreakable={},enchantment_glint_override=true]",
-				new String[] {"мощь V, огненные стрелы", "бесконечность (нужна 1 стрела)"}));
+				+ "{pattern:\"minecraft:stripe_middle\",color:\"white\"}]]",
+				new String[] {"в левой руке раз в минуту даёт запас здоровья"}));
+		PRIZES.add(new Prize("bow", BOW, "minecraft:bow[" + model("bow_shurale") + "," + name(BOW, "dark_green") + ","
+				+ lore("Лук лесного духа Шүрәле.", "Мощь III, огненные стрелы.")
+				+ ",enchantments={power:3,flame:1,punch:1}]",
+				new String[] {"мощь III, огненные стрелы"}));
 	}
 
-	/** Сколько этапов (выигранных игр Сабантуя) нужно, чтобы получить всё. Предметов по 2 на этап. */
-	static final int STAGES = 4;
+	static int totalPieces() {
+		return PRIZES.size();
+	}
 
-	private static final String WON_PREFIX = "chaos_won_";
-
-	/** Сколько игр Сабантуя игрок уже выиграл (хранится в тегах игрока, переживает перезапуск). */
-	static int wonCount(ServerPlayer p) {
+	/** Сколько предметов сета игрок уже получил (хранится в тегах игрока, переживает перезапуск). */
+	static int gotCount(ServerPlayer p) {
 		int n = 0;
 		for (String t : p.entityTags()) {
-			if (t.startsWith(WON_PREFIX)) {
+			if (t.startsWith(GOT_PREFIX)) {
 				n++;
 			}
 		}
 		return n;
 	}
 
-	static boolean hasWon(ServerPlayer p, String game) {
-		return p.entityTags().contains(WON_PREFIX + game);
+	static boolean allGot(ServerPlayer p) {
+		return gotCount(p) >= PRIZES.size();
 	}
 
-	static void markWon(ServerPlayer p, String game) {
-		p.addTag(WON_PREFIX + game);
+	/** Хоть у кого-то из игроков есть чего получать, и пауза между выпадениями прошла. */
+	static boolean canGrant(MinecraftServer server) {
+		if (lastGrantAt >= 0 && ChaosMod.now - lastGrantAt < Config.gearCooldownMin * 20L * 60) {
+			return false;
+		}
+		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+			if (!allGot(p)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
-	/** Игрок получил всё: Сабантуй для него больше не запускается сам. */
-	static boolean allDone(ServerPlayer p) {
-		return wonCount(p) >= STAGES;
+	/** Выдать случайный ещё не полученный предмет. Возвращает название или null, если всё уже есть. */
+	static String grantRandom(ServerPlayer p) {
+		List<Prize> left = new ArrayList<>();
+		for (Prize prize : PRIZES) {
+			if (!p.entityTags().contains(GOT_PREFIX + prize.key())) {
+				left.add(prize);
+			}
+		}
+		if (left.isEmpty()) {
+			return null;
+		}
+		Prize prize = left.get(ThreadLocalRandom.current().nextInt(left.size()));
+		p.addTag(GOT_PREFIX + prize.key());
+		lastGrantAt = ChaosMod.now;
+		ServerLevel level = (ServerLevel) p.level();
+		Kit.give(p, prize.give(), 1);
+		if (prize.key().equals("bow")) {
+			Kit.give(p, "minecraft:arrow", 6);
+		}
+		ChaosMod.announce(p, prize.title().toUpperCase(), "дар предков (" + gotCount(p) + " из " + PRIZES.size() + ")");
+		p.sendSystemMessage(Component.literal("§6§l✦ " + prize.title() + " ✦"));
+		for (String line : prize.about()) {
+			p.sendSystemMessage(Component.literal("  §a• §f" + line));
+		}
+		if (prize.key().equals("tubetey") || prize.key().equals("kamzul") || prize.key().equals("chalbar") || prize.key().equals("chabata")) {
+			p.sendSystemMessage(Component.literal("§d  Все четыре части одежды вместе дают Силу предков."));
+		}
+		Voice.say(level, p.position(), "afarin", "Предки", "§e", "Афәрин, батыр!");
+		Fx.good(p);
+		ChaosMod.fireworkParty(level, p.position(), 4);
+		return prize.title();
 	}
 
-	/** Сбросить прогресс Сабантуя (для тестов). */
+	/** Сбросить полученное (для тестов). */
 	static void reset(ServerPlayer p) {
 		for (String t : new ArrayList<>(p.entityTags())) {
-			if (t.startsWith(WON_PREFIX)) {
+			if (t.startsWith(GOT_PREFIX)) {
 				p.removeTag(t);
 			}
 		}
-	}
-
-	/** Выдать призы этапа: два предмета сета, а на последнем этапе ещё обсидиан и огниво. */
-	static void giveStage(ServerPlayer p, int stage) {
-		ServerLevel level = (ServerLevel) p.level();
-		String who = p.getStringUUID();
-		int per = PRIZES.size() / STAGES;
-		boolean last = stage >= STAGES - 1;
-		ChaosMod.announce(p, last ? "ПОСЛЕДНИЕ ПРИЗЫ!" : "ПРИЗЫ САБАНТУЯ!", "этап " + (stage + 1) + " из " + STAGES);
-		for (int i = stage * per; i < (stage + 1) * per && i < PRIZES.size(); i++) {
-			Prize prize = PRIZES.get(i);
-			Kit.give(p, prize.give(), 1);
-			if (prize.title().equals(BOW)) {
-				Kit.give(p, "minecraft:arrow", 1);
-			}
-			p.sendSystemMessage(Component.literal("§6§l✦ " + prize.title() + " ✦"));
-			for (String line : prize.about()) {
-				p.sendSystemMessage(Component.literal("  §a• §f" + line));
-			}
-		}
-		if (last) {
-			Kit.give(p, "minecraft:obsidian", 14);
-			Kit.give(p, "minecraft:flint_and_steel", 1);
-			p.sendSystemMessage(Component.literal("§6§l✦ Обсидиан и огниво ✦"));
-			p.sendSystemMessage(Component.literal("  §a• §fна портал в Ад. Дальше ищи сам, батыр!"));
-		}
-		if (stage == 2) {
-			p.sendSystemMessage(Component.literal(
-					"§d§lТүбәтәй, Камзул, Чалбар и Чабата собраны. Надень всё вместе — получишь Силу Сабантуя!"));
-		}
-		Fx.good(p);
-		ChaosMod.fireworkParty(level, p.position(), 6);
-		if (last) {
-			ChaosMod.later(80, () -> {
-				ChaosMod.announce(p, "САБАНТУЙ ОКОНЧЕН!", "все призы получены, дальше сам");
-				Voice.say(level, p.position(), "afarin", "Ведущий Сабантуя", "§a", "Афәрин! Сабантуй окончен, иди к дракону!");
-			});
-		}
+		lastGrantAt = -1;
 	}
 
 	/** Все строки предметов для автотеста сборки. */
@@ -226,16 +221,13 @@ final class Gear {
 		return l;
 	}
 
-	/** Выдать весь сет и набор сразу (для теста: /sabantuy gear). */
+	/** Выдать весь сет сразу (для теста: /gear all). */
 	static void giveAll(ServerPlayer p) {
-		ServerLevel level = (ServerLevel) p.level();
-		String who = p.getStringUUID();
 		for (Prize prize : PRIZES) {
+			p.addTag(GOT_PREFIX + prize.key());
 			Kit.give(p, prize.give(), 1);
 		}
-		Kit.give(p, "minecraft:arrow", 1);
-		Kit.give(p, "minecraft:obsidian", 14);
-		Kit.give(p, "minecraft:flint_and_steel", 1);
+		Kit.give(p, "minecraft:arrow", 6);
 	}
 
 	// ====== Силы ======
@@ -253,10 +245,17 @@ final class Gear {
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			REVIVED_AT.clear();
 			HAD_FULL_SET.clear();
+			lastGrantAt = -1;
 		});
-		ServerTickEvents.END_SERVER_TICK.register(Gear::tick);
+		ServerTickEvents.END_SERVER_TICK.register(server -> {
+			try {
+				tick(server);
+			} catch (Exception e) {
+				ChaosMod.LOGGER.warn("[chaosmod] ошибка в Gear.tick: {}", e.toString());
+			}
+		});
 
-		// Дух предков: при полном сете спасает от смерти раз в несколько минут
+		// Дух предков: при полном комплекте брони спасает от смерти раз в 20 минут
 		ServerLivingEntityEvents.ALLOW_DEATH.register((entity, source, amount) -> {
 			if (!(entity instanceof ServerPlayer p) || !fullSet(p)) {
 				return true;
@@ -266,13 +265,12 @@ final class Gear {
 				return true;
 			}
 			REVIVED_AT.put(p.getUUID(), ChaosMod.now);
-			p.setHealth(p.getMaxHealth());
+			p.setHealth(p.getMaxHealth() / 2);
 			ServerLevel level = (ServerLevel) p.level();
 			String who = p.getStringUUID();
-			ChaosMod.run(level, p.position(), "effect give " + who + " regeneration 10 2 true");
-			ChaosMod.run(level, p.position(), "effect give " + who + " absorption 20 3 true");
-			ChaosMod.run(level, p.position(), "effect give " + who + " fire_resistance 60 0 true");
-			ChaosMod.announce(p, "ДУХ ПРЕДКОВ СПАС ТЕБЯ!", "следующее спасение через 4 минуты");
+			ChaosMod.run(level, p.position(), "effect give " + who + " regeneration 8 1 true");
+			ChaosMod.run(level, p.position(), "effect give " + who + " absorption 15 1 true");
+			ChaosMod.announce(p, "ДУХ ПРЕДКОВ СПАС ТЕБЯ!", "следующее спасение через 20 минут");
 			Voice.say(level, p.position(), "revive", "Дух предков", "§e", "Дух предков спас тебя!");
 			Fx.particles(level, p.position().add(0, 1, 0), "minecraft:totem_of_undying", 1, 0.8, 200);
 			Fx.soundTo(p, "minecraft:item.totem.use", 1, 1);
@@ -286,18 +284,15 @@ final class Gear {
 			}
 		});
 
-		// /gear — выдача сета вручную (потом это будут делать события игры)
+		// /gear — выдать случайный предмет (проверка), /gear all — весь сет, /gear reset — сбросить
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
 				dispatcher.register(Commands.literal("gear")
 						.executes(ctx -> {
 							ServerPlayer p = ctx.getSource().getPlayerOrException();
-							if (allDone(p)) {
+							if (grantRandom(p) == null) {
 								ChaosMod.hint(p, "§cВесь сет уже выдан (/gear reset сбросит)");
 								return 0;
 							}
-							int stage = wonCount(p);
-							markWon(p, "manual" + stage);
-							giveStage(p, stage);
 							return 1;
 						})
 						.then(Commands.literal("all").executes(ctx -> {
@@ -323,14 +318,14 @@ final class Gear {
 			return;
 		}
 		ServerLevel level = (ServerLevel) p.level();
-		p.sendSystemMessage(net.minecraft.network.chat.Component.literal("§6<Түбәтәй> §fЮл күрсәтәм — показываю путь, туган:"));
+		p.sendSystemMessage(Component.literal("§6<Түбәтәй> §fЮл күрсәтәм — показываю путь, туган:"));
 		if (level.dimension() == Level.NETHER) {
 			ChaosMod.runFor(p, "locate structure minecraft:fortress");
 			ChaosMod.runFor(p, "locate structure minecraft:bastion_remnant");
 		} else if (level.dimension() == Level.OVERWORLD) {
 			ChaosMod.runFor(p, "locate structure minecraft:stronghold");
 		} else {
-			p.sendSystemMessage(net.minecraft.network.chat.Component.literal("§6<Түбәтәй> §fТы уже у дракона. Иди и сделай его хәләл!"));
+			p.sendSystemMessage(Component.literal("§6<Түбәтәй> §fТы уже у дракона. Иди и сделай его хәләл!"));
 		}
 	}
 
@@ -345,47 +340,35 @@ final class Gear {
 			Vec3 pos = p.position();
 			if (wears(p, EquipmentSlot.HEAD, TUBETEY)) {
 				ChaosMod.run(level, pos, "effect give " + who + " night_vision 16 0 true");
-				ChaosMod.run(level, pos, "effect give " + who + " water_breathing 3 0 true");
-				if (now % 60 == 0) {
+				if (now % 400 == 0) {
 					xray(level, p);
 				}
 			}
-			if (wears(p, EquipmentSlot.CHEST, KAMZUL)) {
-				ChaosMod.run(level, pos, "effect give " + who + " regeneration 3 0 true");
-				ChaosMod.run(level, pos, "effect give " + who + " resistance 3 0 true");
-			}
-			if (wears(p, EquipmentSlot.LEGS, CHALBAR)) {
-				ChaosMod.run(level, pos, "effect give " + who + " fire_resistance 3 0 true");
-			}
-			if (wears(p, EquipmentSlot.FEET, CHABATA)) {
-				ChaosMod.run(level, pos, "effect give " + who + " jump_boost 3 0 true");
-			}
-			if (wears(p, EquipmentSlot.OFFHAND, SHIELD) && now % 600 == 0) {
-				ChaosMod.run(level, pos, "effect give " + who + " absorption 30 1 true");
+			if (wears(p, EquipmentSlot.OFFHAND, SHIELD) && now % 1200 == 0) {
+				ChaosMod.run(level, pos, "effect give " + who + " absorption 30 0 true");
 			}
 			boolean full = fullSet(p);
 			if (full) {
-				ChaosMod.run(level, pos, "effect give " + who + " strength 3 1 true");
-				ChaosMod.run(level, pos, "effect give " + who + " haste 3 1 true");
-				ChaosMod.run(level, pos, "effect give " + who + " saturation 1 0 true");
+				ChaosMod.run(level, pos, "effect give " + who + " strength 3 0 true");
+				ChaosMod.run(level, pos, "effect give " + who + " haste 3 0 true");
 				Fx.particles(level, pos.add(0, 0.2, 0), "minecraft:wax_on", 0.4, 0.5, 2);
 			}
 			Boolean had = HAD_FULL_SET.put(p.getUUID(), full);
 			if (full && (had == null || !had)) {
-				ChaosMod.announce(p, "СИЛА САБАНТУЯ!", "весь божественный сет надет");
-				p.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-						"§d§lСила Сабантуя: §fсила II, спешка II, сытость, а Дух предков спасёт от смерти раз в 4 минуты."));
+				ChaosMod.announce(p, "СИЛА ПРЕДКОВ!", "вся одежда сета надета");
+				p.sendSystemMessage(Component.literal(
+						"§d§lСила предков: §fсила I и спешка I, а Дух предков спасёт от смерти раз в 20 минут."));
 				Voice.say(level, pos, "afarin", "Предки", "§e", "Афәрин, батыр!");
 				Fx.particles(level, pos.add(0, 1, 0), "minecraft:totem_of_undying", 1, 0.8, 150);
 			}
 		}
 	}
 
-	/** Рентген тюбетейки: светящиеся контуры ценных руд рядом (видно сквозь стены). */
+	/** Рентген тюбетейки: светящиеся контуры алмазов и древних обломков рядом (видно сквозь стены). */
 	private static void xray(ServerLevel level, ServerPlayer p) {
 		BlockPos c = p.blockPosition();
 		int found = 0;
-		for (BlockPos bp : BlockPos.betweenClosed(c.offset(-8, -8, -8), c.offset(8, 8, 8))) {
+		for (BlockPos bp : BlockPos.betweenClosed(c.offset(-6, -6, -6), c.offset(6, 6, 6))) {
 			BlockState st = level.getBlockState(bp);
 			String color;
 			if (st.is(Blocks.DIAMOND_ORE) || st.is(Blocks.DEEPSLATE_DIAMOND_ORE)) {
@@ -401,11 +384,11 @@ final class Gear {
 					+ bp.getZ() + " {UUID:" + ChaosMod.uuidNbt(id) + ",Glowing:1b,glow_color_override:" + color
 					+ ",block_state:{Name:\"minecraft:" + block + "\"},brightness:{sky:15,block:15}}");
 			ChaosMod.later(70, () -> ChaosMod.run(level, Vec3.ZERO, "kill " + id));
-			if (++found >= 16) {
+			if (++found >= 6) {
 				break;
 			}
 		}
-		if (found > 0 && ChaosMod.offCooldown(UUID.nameUUIDFromBytes(("xray" + p.getStringUUID()).getBytes()), 400)) {
+		if (found > 0) {
 			ChaosMod.hint(p, "§b§lТүбәтәй чует сокровища рядом: " + found);
 			Fx.soundTo(p, "minecraft:block.amethyst_block.chime", 1, 1.5);
 		}
