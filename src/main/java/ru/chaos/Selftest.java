@@ -141,7 +141,7 @@ final class Selftest {
 		commands.add("bossbar set chaosmod:selftest name [\"\"," + Fx.colored("!1 ", "yellow", true) + "," + Fx.colored("Тест", "white", true) + "]");
 		commands.add("bossbar set chaosmod:selftest color pink");
 		commands.add("bossbar set chaosmod:selftest style notched_10");
-		commands.add("bossbar set chaosmod:selftest max 100");
+		commands.add("bossbar set chaosmod:selftest max 50");
 		commands.add("bossbar set chaosmod:selftest value 40");
 		commands.add("bossbar remove chaosmod:selftest");
 		commands.add("summon chicken 0 101 0 {UUID:" + ChaosMod.uuidNbt(java.util.UUID.randomUUID()) + ",Invulnerable:1b,PersistenceRequired:1b,CustomName:\"Ножки\"}");

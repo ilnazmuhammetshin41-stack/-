@@ -201,7 +201,6 @@ final class Votes {
 		for (int i = 0; i < options.size(); i++) {
 			ChaosMod.run(level, Vec3.ZERO, "bossbar remove " + BAR[i]);
 			ChaosMod.run(level, Vec3.ZERO, "bossbar add " + BAR[i] + " \"" + (i + 1) + "\"");
-			ChaosMod.run(level, Vec3.ZERO, "bossbar set " + BAR[i] + " max 100");
 			ChaosMod.run(level, Vec3.ZERO, "bossbar set " + BAR[i] + " color " + COLORS[i]);
 			ChaosMod.run(level, Vec3.ZERO, "bossbar set " + BAR[i] + " style notched_10");
 		}

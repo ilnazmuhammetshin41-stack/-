@@ -21,6 +21,7 @@ final class Shame {
 	private static int value = 0;
 	private static boolean full = false;
 	private static boolean shown = false;
+	private static int lastShown = -1;
 
 	private Shame() {}
 
@@ -37,6 +38,7 @@ final class Shame {
 		value = 0;
 		full = false;
 		shown = false;
+		lastShown = -1;
 	}
 
 	static void add(int amount, String why) {
@@ -99,7 +101,6 @@ final class Shame {
 		if (value > 0 && !shown) {
 			ChaosMod.run(server.overworld(), Vec3.ZERO, "bossbar remove " + BAR);
 			ChaosMod.run(server.overworld(), Vec3.ZERO, "bossbar add " + BAR + " \"Шкала позора\"");
-			ChaosMod.run(server.overworld(), Vec3.ZERO, "bossbar set " + BAR + " max " + MAX);
 			ChaosMod.run(server.overworld(), Vec3.ZERO, "bossbar set " + BAR + " color red");
 			ChaosMod.run(server.overworld(), Vec3.ZERO, "bossbar set " + BAR + " style notched_10");
 			shown = true;
@@ -107,11 +108,16 @@ final class Shame {
 		if (shown) {
 			Vec3 z = Vec3.ZERO;
 			ChaosMod.run(server.overworld(), z, "bossbar set " + BAR + " players @a");
-			ChaosMod.run(server.overworld(), z, "bossbar set " + BAR + " value " + value);
-			ChaosMod.run(server.overworld(), z, "bossbar set " + BAR + " name " + Fx.rainbow("Шкала позора " + value + "%", false));
+			if (value != lastShown) {
+				lastShown = value;
+				ChaosMod.run(server.overworld(), z, "bossbar set " + BAR + " value " + value);
+				ChaosMod.run(server.overworld(), z, "bossbar set " + BAR + " name "
+						+ Fx.colored("Шкала позора " + value + "%", "red", true));
+			}
 			if (value <= 0) {
 				ChaosMod.run(server.overworld(), z, "bossbar remove " + BAR);
 				shown = false;
+				lastShown = -1;
 			}
 		}
 	}

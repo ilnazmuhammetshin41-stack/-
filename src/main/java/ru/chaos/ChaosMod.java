@@ -130,7 +130,13 @@ public class ChaosMod implements ModInitializer {
 		return new CommandSource() {
 			@Override
 			public void sendSystemMessage(Component message) {
-				LOGGER.warn("[chaosmod] команда не сработала: {} -> {}", command, message.getString());
+				String text = message.getString();
+				// «ничего не изменилось» у шкал и «нет игроков» — это не ошибки
+				if (text.startsWith("Nothing changed") || text.startsWith("No player was found")
+						|| text.contains("was not visible for anybody")) {
+					return;
+				}
+				LOGGER.warn("[chaosmod] команда не сработала: {} -> {}", command, text);
 			}
 
 			@Override
