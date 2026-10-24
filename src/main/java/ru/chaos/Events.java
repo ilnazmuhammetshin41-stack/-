@@ -7,6 +7,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -41,6 +42,24 @@ final class Events {
 
 	private static ServerLevel lv(ServerPlayer p) {
 		return (ServerLevel) p.level();
+	}
+
+	/** Изменить рост игрока до конца следующего голосования; потом (и при выключении сервера) вернуть обычный. */
+	private static void scaleUntilNextVote(ServerPlayer p, double scale) {
+		String who = p.getStringUUID();
+		ChaosMod.run(lv(p), p.position(), "attribute " + who + " minecraft:scale base set " + scale);
+		Votes.afterNextVote(() -> ChaosMod.run(lv(p), p.position(), "attribute " + who + " minecraft:scale base set 1"));
+	}
+
+	/** Все наковальни в кубе вокруг точки (чтобы после «наковальнепада» убрать только упавшие). */
+	private static java.util.Set<BlockPos> anvilsAround(ServerLevel level, BlockPos c) {
+		java.util.Set<BlockPos> out = new java.util.HashSet<>();
+		for (BlockPos bp : BlockPos.betweenClosed(c.offset(-12, -6, -12), c.offset(12, 12, 12))) {
+			if (level.getBlockState(bp).is(net.minecraft.tags.BlockTags.ANVIL)) {
+				out.add(bp.immutable());
+			}
+		}
+		return out;
 	}
 
 	static {
@@ -168,6 +187,128 @@ final class Events {
 				Fx.bad(p);
 			}
 		});
+		add("anvils", "Наковальнепад", "8 наковален падают тебе на голову", Kind.BAD, 8, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "НАКОВАЛЬНЕПАД!", "смотри вверх");
+				ServerLevel level = lv(p);
+				BlockPos c = p.blockPosition();
+				java.util.Set<BlockPos> before = anvilsAround(level, c);
+				ThreadLocalRandom r = ThreadLocalRandom.current();
+				for (int i = 0; i < 8; i++) {
+					ChaosMod.later(i * 12, () -> {
+						Vec3 at = p.position().add(r.nextDouble(-3, 3), 14, r.nextDouble(-3, 3));
+						ChaosMod.run(level, at, "summon falling_block " + ChaosMod.n(at.x) + " " + ChaosMod.n(at.y) + " " + ChaosMod.n(at.z)
+								+ " {BlockState:{Name:\"minecraft:anvil\"},HurtEntities:1b,FallHurtAmount:0.4f,FallHurtMax:8,DropItem:0b,Time:1}");
+						Fx.soundTo(p, "minecraft:block.anvil.fall", 0.8, 0.8);
+					});
+				}
+				// через 15 секунд убираем только упавшие наковальни, прежние не трогаем
+				ChaosMod.later(8 * 12 + 300, () -> {
+					for (BlockPos bp : anvilsAround(level, c)) {
+						if (!before.contains(bp)) {
+							level.setBlock(bp, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+							Fx.particles(level, Vec3.atCenterOf(bp), "minecraft:poof", 0.3, 0.02, 8);
+						}
+					}
+				});
+			}
+		});
+		add("poisonrain", "Ядовитый дождь", "40 секунд дождя: под открытым небом травит", Kind.BAD, 7, (s, ps) -> {
+			ChaosMod.run(s.overworld(), Vec3.ZERO, "weather rain 60");
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ЯДОВИТЫЙ ДОЖДЬ!", "прячься под крышу 40 секунд");
+				Voice.say(lv(p), p.position(), "haram", "Небо", "§2", "Харам! Прячься!", 1.0);
+				for (int t = 20; t <= 800; t += 40) {
+					ChaosMod.later(t, () -> {
+						ServerLevel level = lv(p);
+						if (p.isAlive() && level.isRaining() && level.canSeeSky(p.blockPosition())) {
+							ChaosMod.run(level, p.position(), "effect give " + p.getStringUUID() + " poison 3 0 true");
+							Fx.particles(level, p.position().add(0, 2.5, 0), "minecraft:happy_villager", 1.2, 0.01, 12);
+						}
+					});
+				}
+			}
+		});
+		add("firedrops", "Огненные капли", "с неба падают горящие шарики", Kind.BAD, 7, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ОГНЕННЫЕ КАПЛИ!", "бегай и не стой на месте");
+				ThreadLocalRandom r = ThreadLocalRandom.current();
+				for (int i = 0; i < 10; i++) {
+					ChaosMod.later(i * 12, () -> {
+						Vec3 at = p.position().add(r.nextDouble(-4, 4), 10, r.nextDouble(-4, 4));
+						ChaosMod.run(lv(p), at, "summon small_fireball " + ChaosMod.n(at.x) + " " + ChaosMod.n(at.y) + " " + ChaosMod.n(at.z)
+								+ " {Motion:[0.0d,-0.9d,0.0d]}");
+						Fx.soundTo(p, "minecraft:entity.blaze.shoot", 0.8, 1.0);
+					});
+				}
+			}
+		});
+		add("cobweb", "Липкие сети", "ты запутаешься в паутине на 15 секунд", Kind.BAD, 5, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ЛИПКИЕ СЕТИ!", "режь паутину");
+				BlockPos c = p.blockPosition();
+				String box = (c.getX() - 1) + " " + c.getY() + " " + (c.getZ() - 1) + " " + (c.getX() + 1) + " " + (c.getY() + 1) + " " + (c.getZ() + 1);
+				ChaosMod.run(lv(p), p.position(), "fill " + box + " minecraft:cobweb replace minecraft:air");
+				ChaosMod.later(300, () -> ChaosMod.run(lv(p), p.position(), "fill " + box + " minecraft:air replace minecraft:cobweb"));
+				Fx.soundTo(p, "minecraft:entity.spider.ambient", 1.5, 0.7);
+			}
+		});
+		add("arrows", "Стрелопад", "14 стрел падают с неба", Kind.BAD, 7, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "СТРЕЛОПАД!", "прячься под крышу");
+				ThreadLocalRandom r = ThreadLocalRandom.current();
+				for (int i = 0; i < 14; i++) {
+					ChaosMod.later(i * 7, () -> {
+						Vec3 at = p.position().add(r.nextDouble(-3, 3), 12, r.nextDouble(-3, 3));
+						ChaosMod.run(lv(p), at, "summon arrow " + ChaosMod.n(at.x) + " " + ChaosMod.n(at.y) + " " + ChaosMod.n(at.z)
+								+ " {Motion:[0.0d,-2.0d,0.0d],pickup:0b,damage:1.5d}");
+					});
+				}
+				Fx.soundTo(p, "minecraft:entity.arrow.shoot", 1, 0.6);
+			}
+		});
+		add("nausea", "Укачало", "тошнота и замедление на 25 секунд", Kind.BAD, 5, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				String who = p.getStringUUID();
+				ChaosMod.announce(p, "УКАЧАЛО!", "земля уходит из-под ног");
+				ChaosMod.run(lv(p), p.position(), "effect give " + who + " nausea 25 0 true");
+				ChaosMod.run(lv(p), p.position(), "effect give " + who + " slowness 25 0 true");
+				Voice.say(lv(p), p.position(), "pig_calm", "Желудок", "§c", "Уф, ардым... Заебал.", 0.8);
+			}
+		});
+		add("rats", "Крысы в запасах", "половину еды в сумке съели", Kind.BAD, 7, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				int lost = 0;
+				for (int i = 0; i < 36; i++) {
+					ItemStack st = p.getInventory().getItem(i);
+					if (!st.isEmpty() && st.has(net.minecraft.core.component.DataComponents.FOOD)) {
+						int eat = (st.getCount() + 1) / 2;
+						st.shrink(eat);
+						lost += eat;
+					}
+				}
+				ChaosMod.announce(p, "КРЫСЫ В ЗАПАСАХ!", lost == 0 ? "есть было нечего" : "съедено порций: " + lost);
+				Voice.swear(lv(p), p.position(), "Крыса", "§c", 1.4);
+				Fx.bad(p);
+			}
+		});
+		add("giant", "Гигант", "ты станешь огромным до конца следующего голосования", Kind.WILD, 6, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ТЫ ГИГАНТ!", "пока не кончится следующее голосование");
+				Fx.weird(p);
+				Voice.say(lv(p), p.position(), "pig_angry", "Гигант", "§e", "Я большой! Хәләл!", 0.7);
+				scaleUntilNextVote(p, 2.5);
+			}
+		});
+		add("tiny", "Крошка", "ты станешь крошечным до конца следующего голосования", Kind.WILD, 6, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ТЫ КРОШКА!", "пока не кончится следующее голосование");
+				Fx.weird(p);
+				Voice.say(lv(p), p.position(), "sheep_salam", "Крошка", "§e", "Сәлам туганнарга! Я маленький!", 1.2);
+				scaleUntilNextVote(p, 0.4);
+			}
+		});
+
 		add("darkness", "Тьма", "станет темно и жутко", Kind.BAD, 8, (s, ps) -> {
 			for (ServerPlayer p : ps) {
 				ChaosMod.announce(p, "ОНО РЯДОМ...", "не шуми");
@@ -327,6 +468,14 @@ final class Events {
 			for (ServerPlayer p : ps) {
 				ChaosMod.announce(p, "ОГНЕУПОР!", "огонь и лава не страшны 3 минуты");
 				ChaosMod.run(lv(p), p.position(), "effect give " + p.getStringUUID() + " fire_resistance 180 0 true");
+				Fx.good(p);
+			}
+		});
+		add("megahaste", "Мега-спешка", "любой блок ломается с одного удара 60 секунд", Kind.GOOD, 5, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "МЕГА-СПЕШКА!", "любой блок с одного удара 60 секунд");
+				ChaosMod.run(lv(p), p.position(), "effect give " + p.getStringUUID() + " haste 60 200 true");
+				Voice.say(lv(p), p.position(), "sabantuy", "Ведущий", "§a", "Сабантуй башлана! Копай!", 1.1);
 				Fx.good(p);
 			}
 		});

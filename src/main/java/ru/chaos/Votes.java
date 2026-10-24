@@ -46,7 +46,27 @@ final class Votes {
 	private static long lastUiAt;
 	private static boolean uiDirty;
 
+	/** Что сделать в конце следующего голосования (например, вернуть обычный рост игрока). */
+	private static final List<Runnable> AFTER_NEXT = new ArrayList<>();
+
 	private Votes() {}
+
+	/** Выполнить действие, когда закончится следующее голосование (или при выключении сервера). */
+	static void afterNextVote(Runnable r) {
+		AFTER_NEXT.add(r);
+		ChaosMod.onStop(r);
+	}
+
+	private static void runAfterNext() {
+		for (Runnable r : new ArrayList<>(AFTER_NEXT)) {
+			try {
+				r.run();
+			} catch (Exception e) {
+				ChaosMod.LOGGER.warn("[chaosmod] не удалось завершить эффект: {}", e.toString());
+			}
+		}
+		AFTER_NEXT.clear();
+	}
 
 	// ====== Подсчёт (проверяется автотестом) ======
 
@@ -267,6 +287,7 @@ final class Votes {
 		cleanBars(server);
 		state = State.IDLE;
 		nextVoteAt = ChaosMod.now + Config.voteIntervalSec * 20L;
+		runAfterNext();
 		if (shameVote) {
 			Shame.reset();
 		}
