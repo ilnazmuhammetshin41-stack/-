@@ -198,8 +198,8 @@ final class Selftest {
 		commands.add("summon falling_block 0 120 0 {BlockState:{Name:\"minecraft:anvil\"},HurtEntities:1b,FallHurtAmount:0.4f,FallHurtMax:8,DropItem:0b,Time:1}");
 		commands.add("summon small_fireball 0 120 0 {Motion:[0.0d,-0.9d,0.0d]}");
 		commands.add("summon arrow 0 120 0 {Motion:[0.0d,-2.0d,0.0d],pickup:0b,damage:1.5d}");
-		commands.add("fill 0 130 0 1 131 1 minecraft:cobweb replace minecraft:air");
-		commands.add("fill 0 130 0 1 131 1 minecraft:air replace minecraft:cobweb");
+		commands.add("fill 0 300 0 1 301 1 minecraft:cobweb replace minecraft:air");
+		commands.add("fill 0 300 0 1 301 1 minecraft:air replace minecraft:cobweb");
 		commands.add("weather rain 60");
 		commands.add("effect give @e[type=chicken] haste 60 200 true");
 		commands.add("summon zombie 0 101 0 {CustomName:\"Гость от чата\"}");
@@ -214,8 +214,8 @@ final class Selftest {
 		commands.add("summon wind_charge 0 120 0 {Motion:[0.0d,1.0d,0.0d],Owner:[I;1,2,3,4]}");
 		commands.add("summon splash_potion 0 120 0 {Motion:[0.0d,1.0d,0.0d],Owner:[I;1,2,3,4],Item:{id:\"minecraft:splash_potion\",count:1,components:{\"minecraft:potion_contents\":{potion:\"minecraft:harming\"}}}}");
 		commands.add("summon evoker_fangs 0 120 0 {Warmup:4}");
-		commands.add("setblock 0 130 0 minecraft:cobweb keep");
-		commands.add("fill 0 130 0 0 130 0 minecraft:air replace minecraft:cobweb");
+		commands.add("setblock 0 300 0 minecraft:cobweb keep");
+		commands.add("fill 0 300 0 0 300 0 minecraft:air replace minecraft:cobweb");
 		commands.add("time set day");
 		commands.add("weather clear");
 		commands.add("kill @e[type=!player,x=0,y=100,z=0,distance=..6]");
