@@ -75,6 +75,7 @@ public class ChaosMod implements ModInitializer {
 		LivingBlocks.register();
 		Shame.register();
 		Votes.register();
+		Possession.register();
 		Selftest.register();
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			for (Runnable r : new ArrayList<>(ON_STOP)) {

@@ -132,6 +132,28 @@ final class Selftest {
 		Curses.clear(pick);
 		check("проклятие снимается", !Curses.isCursed(pick));
 
+		// ---- вселение в мобов ----
+		int forms = Possession.selfCheck();
+		check("образы мобов строятся (" + forms + ")", forms >= 40);
+		Possession.Form z = Possession.formOf(net.minecraft.world.entity.EntityType.ZOMBIE);
+		check("зомби: размер, здоровье и урон из настоящих данных", z.hp() == 20 && z.attack() >= 3 && z.scale() > 1.0 && !z.fly());
+		Possession.Form dragon = Possession.formOf(net.minecraft.world.entity.EntityType.ENDER_DRAGON);
+		check("дракон летает и большой", dragon.fly() && dragon.scale() >= 3 && dragon.hp() <= 100);
+		check("летучая мышь маленькая и летает", Possession.formOf(net.minecraft.world.entity.EntityType.BAT).fly()
+				&& Possession.formOf(net.minecraft.world.entity.EntityType.BAT).scale() < 0.5);
+		check("кальмар плавает", Possession.formOf(net.minecraft.world.entity.EntityType.SQUID).swim());
+		check("у эндермена своя способность", Possession.formOf(net.minecraft.world.entity.EntityType.ENDERMAN).ability().name().equals("Телепорт"));
+		check("у неизвестного моба есть запасная способность", Possession.formOf(net.minecraft.world.entity.EntityType.COD).ability() != null);
+		FakePlayer vessel = FakePlayer.get(level);
+		vessel.giveExperienceLevels(30);
+		boolean in = Possession.enter(vessel, z, null);
+		check("вселение в зомби удалось", in && Possession.isPossessed(vessel));
+		check("размер игрока стал размером зомби", Math.abs(vessel.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SCALE) - z.scale()) < 0.001);
+		Possession.exit(vessel, "тест", false);
+		check("выход вернул размер игрока", Math.abs(vessel.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SCALE) - 1.0) < 0.001
+				&& !Possession.isPossessed(vessel));
+		check("выход вернул скорость", Math.abs(vessel.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED) - 0.1) < 0.001);
+
 		// ---- выдача призов ненастоящему игроку ----
 		FakePlayer fake = FakePlayer.get(level);
 		Gear.reset(fake);
@@ -183,12 +205,31 @@ final class Selftest {
 		commands.add("summon zombie 0 101 0 {CustomName:\"Гость от чата\"}");
 		commands.add("summon skeleton 0 101 0 {CustomName:\"Снайпер чата\"}");
 		commands.add("summon tnt 0 150 0 {fuse:80s}");
+		commands.add("summon arrow 0 120 0 {Motion:[0.0d,1.0d,0.0d],Owner:[I;1,2,3,4],damage:2.5d,pickup:0b}");
+		commands.add("summon small_fireball 0 120 0 {Motion:[0.0d,1.0d,0.0d],Owner:[I;1,2,3,4]}");
+		commands.add("summon fireball 0 120 0 {Motion:[0.0d,1.0d,0.0d],Owner:[I;1,2,3,4],ExplosionPower:1b}");
+		commands.add("summon snowball 0 120 0 {Motion:[0.0d,1.0d,0.0d],Owner:[I;1,2,3,4]}");
+		commands.add("summon wither_skull 0 120 0 {Motion:[0.0d,1.0d,0.0d],Owner:[I;1,2,3,4]}");
+		commands.add("summon dragon_fireball 0 120 0 {Motion:[0.0d,1.0d,0.0d],Owner:[I;1,2,3,4]}");
+		commands.add("summon wind_charge 0 120 0 {Motion:[0.0d,1.0d,0.0d],Owner:[I;1,2,3,4]}");
+		commands.add("summon splash_potion 0 120 0 {Motion:[0.0d,1.0d,0.0d],Owner:[I;1,2,3,4],Item:{id:\"minecraft:splash_potion\",count:1,components:{\"minecraft:potion_contents\":{potion:\"minecraft:harming\"}}}}");
+		commands.add("summon evoker_fangs 0 120 0 {Warmup:4}");
+		commands.add("setblock 0 130 0 minecraft:cobweb keep");
+		commands.add("fill 0 130 0 0 130 0 minecraft:air replace minecraft:cobweb");
+		commands.add("kill @e[type=!player,x=0,y=120,z=0,distance=..8]");
 		commands.add("time set day");
 		commands.add("weather clear");
 		commands.add("kill @e[type=!player,x=0,y=100,z=0,distance=..6]");
 		commands.add("kill @e[type=!player,x=0,y=120,z=0,distance=..6]");
 		commands.add("kill @e[type=!player,x=0,y=150,z=0,distance=..6]");
 
+		for (net.minecraft.world.entity.EntityType<?> t : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE) {
+			if (Possession.isCandidate(t)) {
+				commands.add("summon " + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(t) + " 0 101 0 {NoAI:1b,Silent:1b,"
+						+ "Invulnerable:1b,PersistenceRequired:1b,NoGravity:1b,Tags:[\"chaos_costume\"]}");
+				commands.add("kill @e[tag=chaos_costume]");
+			}
+		}
 		for (String cmd : commands) {
 			total++;
 			try {
