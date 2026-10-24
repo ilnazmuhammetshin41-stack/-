@@ -120,7 +120,11 @@ final class Votes {
 
 	private static void startChat() {
 		stopChat();
-		chat = new TwitchChat(Config.channel, INBOX::add);
+		chat = new TwitchChat(Config.channel, msg -> {
+			if (INBOX.size() < 2000) {
+				INBOX.add(msg);
+			}
+		});
 		chat.start();
 	}
 
@@ -153,6 +157,7 @@ final class Votes {
 		int budget = 400;
 		TwitchChat.ChatMessage m;
 		while (budget-- > 0 && (m = INBOX.poll()) != null) {
+			Live.show(server, m);
 			int v = TwitchChat.voteOf(m.text());
 			if (v > 0) {
 				cast(m.user(), v);
@@ -284,13 +289,31 @@ final class Votes {
 		root.then(Commands.literal("status").executes(ctx -> {
 			String s = "§6[Чат] §fканал §etwitch.tv/" + Config.channel + "§f, "
 					+ (chat == null ? "§cне подключён" : chat.isJoined() ? "§aподключён §7(сообщений: " + chat.messageCount() + ")" : "§eподключается...")
-					+ "§f. Шкала позора: §c" + Shame.value() + "%§f. ";
+					+ "§f. Живой чат: " + (Config.liveChat ? "§aвкл" : "§cвыкл") + "§f. Шкала позора: §c" + Shame.value() + "%§f. ";
 			long sec = Math.max(0, (nextVoteAt - ChaosMod.now) / 20);
 			s += state == State.VOTING ? "Идёт голосование." : "Следующее через " + (sec / 60) + ":" + String.format("%02d", sec % 60) + ".";
 			final String msg = s;
 			ctx.getSource().sendSuccess(() -> Component.literal(msg), false);
 			return 1;
 		}));
+		root.then(Commands.literal("live")
+				.executes(ctx -> {
+					ctx.getSource().sendSuccess(() -> Component.literal("§6[Чат] §fживой чат Twitch в игре: "
+							+ (Config.liveChat ? "§aвключён" : "§cвыключен") + "§f (/chat live on|off)"), false);
+					return 1;
+				})
+				.then(Commands.literal("on").executes(ctx -> {
+					Config.liveChat = true;
+					Config.save();
+					ctx.getSource().sendSuccess(() -> Component.literal("§6[Чат] §fживой чат включён: сообщения зрителей будут видны в игре"), true);
+					return 1;
+				}))
+				.then(Commands.literal("off").executes(ctx -> {
+					Config.liveChat = false;
+					Config.save();
+					ctx.getSource().sendSuccess(() -> Component.literal("§6[Чат] §fживой чат выключен (голосования продолжают работать)"), true);
+					return 1;
+				})));
 		root.then(Commands.literal("vote").executes(ctx -> {
 			MinecraftServer server = ctx.getSource().getServer();
 			open(server, Events.pick(server, 3), false);

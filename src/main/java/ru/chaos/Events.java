@@ -43,18 +43,8 @@ final class Events {
 		return (ServerLevel) p.level();
 	}
 
-	/** Временно изменить масштаб игрока; обязательно возвращается (и при выключении сервера тоже). */
-	private static void scaleTemp(ServerPlayer p, double scale, int ticks) {
-		ServerLevel level = lv(p);
-		String who = p.getStringUUID();
-		ChaosMod.run(level, p.position(), "attribute " + who + " minecraft:scale base set " + scale);
-		Runnable back = () -> ChaosMod.run(lv(p), p.position(), "attribute " + who + " minecraft:scale base set 1");
-		ChaosMod.onStop(back);
-		ChaosMod.later(ticks, back);
-	}
-
 	static {
-		// ---------- Плохое ----------
+		// ---------- Плохое (ощутимое) ----------
 		add("curse", "Проклятая вещь", "один твой инструмент проклянут", Kind.BAD, 14, (s, ps) -> {
 			for (ServerPlayer p : ps) {
 				if (!Curses.curseRandom(p)) {
@@ -62,38 +52,120 @@ final class Events {
 				}
 			}
 		});
-		add("living", "Оживший мир", "блок рядом отрастит ноги", Kind.BAD, 12, (s, ps) -> {
+		add("living", "Оживший мир", "блок рядом отрастит ноги и убежит или погонится", Kind.BAD, 10, (s, ps) -> {
 			for (ServerPlayer p : ps) {
 				String title = LivingBlocks.start(p);
 				ChaosMod.announce(p, "ОЖИЛ: " + title.toUpperCase(), "он побежал!");
 			}
 		});
-		add("chickens", "Куриный дождь", "с неба падают курицы", Kind.WILD, 8, (s, ps) -> {
+		add("pockets", "Дырявые карманы", "из сумки вывалятся три стопки предметов", Kind.BAD, 10, (s, ps) -> {
 			for (ServerPlayer p : ps) {
-				ChaosMod.announce(p, "КУРИНЫЙ ДОЖДЬ!", "небо кудахчет");
-				Voice.say(lv(p), p.position(), "salam", "Небо", "§b", "Сәлам туганнарга! Куд-кудах!", 1.4);
-				ThreadLocalRandom r = ThreadLocalRandom.current();
-				for (int i = 0; i < 14; i++) {
-					Vec3 pos = p.position().add(r.nextDouble(-5, 5), 10 + r.nextDouble(4), r.nextDouble(-5, 5));
-					ChaosMod.later(i * 3, () -> {
-						ChaosMod.run(lv(p), pos, "summon chicken " + ChaosMod.n(pos.x) + " " + ChaosMod.n(pos.y) + " " + ChaosMod.n(pos.z));
-						Fx.particles(lv(p), pos, "minecraft:cloud", 0.3, 0.02, 6);
-					});
+				List<Integer> slots = new ArrayList<>();
+				for (int i = 0; i < 36; i++) {
+					ItemStack st = p.getInventory().getItem(i);
+					if (!st.isEmpty() && !Gear.isGear(st)) {
+						slots.add(i);
+					}
+				}
+				Collections.shuffle(slots);
+				int n = Math.min(3, slots.size());
+				for (int i = 0; i < n; i++) {
+					ItemStack st = p.getInventory().getItem(slots.get(i));
+					p.getInventory().setItem(slots.get(i), ItemStack.EMPTY);
+					p.drop(st, true);
+				}
+				ChaosMod.announce(p, "ДЫРЯВЫЕ КАРМАНЫ!", n == 0 ? "ронять было нечего" : "вывалилось стопок: " + n + ", собирай");
+				Voice.swear(lv(p), p.position(), "Карманы", "§c", 0.9);
+				Fx.bad(p);
+			}
+		});
+		add("zombies", "Налёт зомби", "пять зомби вокруг тебя", Kind.BAD, 8, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "НАЛЁТ ЗОМБИ!", "чат прислал гостей");
+				Voice.say(lv(p), p.position(), "pig_angry", "Чат", "§c", "Принимай гостей!", 0.8);
+				for (int i = 0; i < 5; i++) {
+					double a = 2 * Math.PI * i / 5;
+					Vec3 pos = p.position().add(7 * Math.cos(a), 0, 7 * Math.sin(a));
+					ChaosMod.run(lv(p), pos, "summon zombie " + ChaosMod.n(pos.x) + " " + ChaosMod.n(pos.y) + " " + ChaosMod.n(pos.z)
+							+ " {CustomName:\"Гость от чата\"}");
 				}
 			}
 		});
-		add("giant", "Гигант", "ты вырастешь на 20 секунд", Kind.WILD, 6, (s, ps) -> {
+		add("skeletons", "Снайперы", "три скелета с луками неподалёку", Kind.BAD, 7, (s, ps) -> {
 			for (ServerPlayer p : ps) {
-				ChaosMod.announce(p, "ТЫ ГИГАНТ!", "20 секунд величия");
-				Fx.weird(p);
-				scaleTemp(p, 3, 20 * 20);
+				ChaosMod.announce(p, "СНАЙПЕРЫ!", "прячься за блоками");
+				for (int i = 0; i < 3; i++) {
+					double a = 2 * Math.PI * i / 3 + 0.5;
+					Vec3 pos = p.position().add(10 * Math.cos(a), 0, 10 * Math.sin(a));
+					ChaosMod.run(lv(p), pos, "summon skeleton " + ChaosMod.n(pos.x) + " " + ChaosMod.n(pos.y) + " " + ChaosMod.n(pos.z)
+							+ " {CustomName:\"Снайпер чата\"}");
+				}
+				Fx.soundTo(p, "minecraft:entity.skeleton.ambient", 1.5, 0.7);
 			}
 		});
-		add("tiny", "Крошка", "ты уменьшишься на 20 секунд", Kind.WILD, 6, (s, ps) -> {
+		add("rust", "Ржавчина", "броня и инструмент в руке сильно изнашиваются", Kind.BAD, 8, (s, ps) -> {
 			for (ServerPlayer p : ps) {
-				ChaosMod.announce(p, "ТЫ КРОШКА!", "мир стал огромным");
-				Fx.weird(p);
-				scaleTemp(p, 0.4, 20 * 20);
+				int hit = 0;
+				net.minecraft.world.entity.EquipmentSlot[] slots = {net.minecraft.world.entity.EquipmentSlot.HEAD,
+						net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS,
+						net.minecraft.world.entity.EquipmentSlot.FEET, net.minecraft.world.entity.EquipmentSlot.MAINHAND};
+				for (net.minecraft.world.entity.EquipmentSlot slot : slots) {
+					ItemStack st = p.getItemBySlot(slot);
+					if (!st.isEmpty() && st.isDamageableItem()) {
+						int max = st.getMaxDamage();
+						st.setDamageValue(Math.min(max - 1, st.getDamageValue() + max / 4));
+						hit++;
+					}
+				}
+				ChaosMod.announce(p, "РЖАВЧИНА!", hit == 0 ? "ржаветь было нечему" : "вещи потеряли четверть прочности");
+				Fx.soundTo(p, "minecraft:block.anvil.land", 0.8, 0.6);
+				Fx.bad(p);
+			}
+		});
+		add("tnt", "Опасный подарок", "динамит с горящим фитилём рядом", Kind.BAD, 6, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ЧТО-ТО ШИПИТ...", "у тебя 4 секунды");
+				Vec3 look = p.getLookAngle();
+				double len = Math.max(0.01, Math.sqrt(look.x * look.x + look.z * look.z));
+				Vec3 at = p.position().add(look.x / len * 3, 0.5, look.z / len * 3);
+				ChaosMod.run(lv(p), at, "summon tnt " + ChaosMod.n(at.x) + " " + ChaosMod.n(at.y) + " " + ChaosMod.n(at.z) + " {fuse:80s}");
+				Fx.soundTo(p, "minecraft:entity.creeper.primed", 1.5, 0.8);
+			}
+		});
+		add("fire", "Поджог", "ты загоришься на 8 секунд", Kind.BAD, 6, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ПОДЖОГ!", "ты горишь");
+				p.setRemainingFireTicks(160);
+				Voice.say(lv(p), p.position(), "haram", "Чат", "§c", "Харам! Горячо!", 1.0);
+			}
+		});
+		add("tax", "Налог", "минус 5 уровней опыта", Kind.BAD, 6, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "НАЛОГ ЧАТА!", "минус 5 уровней");
+				ChaosMod.run(lv(p), p.position(), "xp add " + p.getStringUUID() + " -5 levels");
+				Voice.swear(lv(p), p.position(), "Налоговая", "§c", 0.8);
+				Fx.bad(p);
+			}
+		});
+		add("weakness", "Слабость", "ты ослабеешь на 50 секунд", Kind.BAD, 7, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "СЛАБОСТЬ!", "руки как макаронины");
+				ChaosMod.run(lv(p), p.position(), "effect give " + p.getStringUUID() + " weakness 50 1 true");
+				Fx.bad(p);
+			}
+		});
+		add("poison", "Отравление", "яд на 8 секунд", Kind.BAD, 6, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ОТРАВЛЕНИЕ!", "что-то не то съел");
+				ChaosMod.run(lv(p), p.position(), "effect give " + p.getStringUUID() + " poison 8 1 true");
+				Voice.say(lv(p), p.position(), "haram", "Живот", "§c", "Харам! Харам!", 0.9);
+			}
+		});
+		add("blind", "Ослепление", "10 секунд ничего не видно", Kind.BAD, 6, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ОСЛЕПЛЕНИЕ!", "10 секунд тьмы");
+				ChaosMod.run(lv(p), p.position(), "effect give " + p.getStringUUID() + " blindness 10 0 true");
+				Fx.bad(p);
 			}
 		});
 		add("darkness", "Тьма", "станет темно и жутко", Kind.BAD, 8, (s, ps) -> {
@@ -105,23 +177,14 @@ final class Events {
 				}
 			}
 		});
-		add("hunger", "Чат проголодался", "голод на 25 секунд", Kind.BAD, 6, (s, ps) -> {
+		add("hunger", "Чат проголодался", "голод на 25 секунд", Kind.BAD, 7, (s, ps) -> {
 			for (ServerPlayer p : ps) {
 				ChaosMod.announce(p, "ЖИВОТ УРЧИТ!", "голод");
 				ChaosMod.run(lv(p), p.position(), "effect give " + p.getStringUUID() + " hunger 25 3 true");
 				Voice.swear(lv(p), p.position(), "Живот", "§c", 0.8);
 			}
 		});
-		add("levitation", "Левитация", "тебя подбросит, потом мягко спустит", Kind.WILD, 6, (s, ps) -> {
-			for (ServerPlayer p : ps) {
-				String who = p.getStringUUID();
-				ChaosMod.announce(p, "ЛЕВИТАЦИЯ!", "держись за воздух");
-				ChaosMod.run(lv(p), p.position(), "effect give " + who + " levitation 4 6 true");
-				ChaosMod.later(80, () -> ChaosMod.run(lv(p), p.position(), "effect give " + who + " slow_falling 25 0 true"));
-				Fx.trail(lv(p), who, "minecraft:end_rod", 80, 2);
-			}
-		});
-		add("slow", "Тяжёлые ноги", "замедление и усталость на 20 секунд", Kind.BAD, 7, (s, ps) -> {
+		add("slow", "Тяжёлые ноги", "замедление и усталость на 20 секунд", Kind.BAD, 8, (s, ps) -> {
 			for (ServerPlayer p : ps) {
 				String who = p.getStringUUID();
 				ChaosMod.announce(p, "ТЯЖЕЛО...", "ноги как свинец");
@@ -130,20 +193,20 @@ final class Events {
 				Voice.say(lv(p), p.position(), "pig_calm", "Ноги", "§c", "Уф, ардым...", 0.8);
 			}
 		});
-		add("night", "Внезапная ночь", "наступит ночь", Kind.BAD, 5, (s, ps) -> {
+		add("night", "Внезапная ночь", "наступит ночь", Kind.BAD, 6, (s, ps) -> {
 			ChaosMod.run(s.overworld(), Vec3.ZERO, "time set 13000");
 			for (ServerPlayer p : ps) {
 				ChaosMod.announce(p, "ВНЕЗАПНАЯ НОЧЬ!", "чат выключил свет");
 			}
 		});
-		add("storm", "Гроза", "небо разразится грозой", Kind.BAD, 5, (s, ps) -> {
+		add("storm", "Гроза", "небо разразится грозой", Kind.BAD, 6, (s, ps) -> {
 			ChaosMod.run(s.overworld(), Vec3.ZERO, "weather thunder 90");
 			for (ServerPlayer p : ps) {
 				ChaosMod.announce(p, "ГРОЗА!", "небо злится");
 				Fx.soundTo(p, "minecraft:entity.lightning_bolt.thunder", 1, 1);
 			}
 		});
-		add("creeper", "Подарок от чата", "крипер за спиной", Kind.BAD, 5, (s, ps) -> {
+		add("creeper", "Подарок от чата", "крипер за спиной", Kind.BAD, 7, (s, ps) -> {
 			for (ServerPlayer p : ps) {
 				ChaosMod.announce(p, "ПОДАРОК ОТ ЧАТА!", "оглянись");
 				Vec3 look = p.getLookAngle();
@@ -154,33 +217,8 @@ final class Events {
 				Fx.soundTo(p, "minecraft:entity.creeper.primed", 1, 0.8);
 			}
 		});
-		add("shout", "Чат ругается", "чат выскажется голосом", Kind.WILD, 5, (s, ps) -> {
-			for (ServerPlayer p : ps) {
-				ChaosMod.announce(p, "ЧАТ ВЫСКАЗАЛСЯ!", "без цензуры");
-				for (int i = 0; i < 3; i++) {
-					ChaosMod.later(i * 50, () -> Voice.swear(lv(p), p.position(), "Чат", "§d", 1.0));
-				}
-			}
-		});
-		add("pause", "Чат задумался", "ничего не произойдёт", Kind.WILD, 3, (s, ps) -> {
-			for (ServerPlayer p : ps) {
-				ChaosMod.announce(p, "ЧАТ ЗАДУМАЛСЯ", "ничего не случилось. Пока.");
-				Voice.say(lv(p), p.position(), "kutak", "Чат", "§d", "Кутак калганнарга!", 0.9);
-			}
-		});
-		add("sheep", "Радужные овцы", "вокруг появятся разноцветные овцы", Kind.WILD, 6, (s, ps) -> {
-			for (ServerPlayer p : ps) {
-				ChaosMod.announce(p, "РАДУЖНЫЕ ОВЦЫ!", "jeb_ одобряет");
-				for (int i = 0; i < 6; i++) {
-					double a = 2 * Math.PI * i / 6;
-					Vec3 pos = p.position().add(3 * Math.cos(a), 0.5, 3 * Math.sin(a));
-					ChaosMod.run(lv(p), pos, "summon sheep " + ChaosMod.n(pos.x) + " " + ChaosMod.n(pos.y) + " " + ChaosMod.n(pos.z) + " {CustomName:\"jeb_\"}");
-					Fx.particles(lv(p), pos, "minecraft:poof", 0.3, 0.02, 8);
-				}
-			}
-		});
 
-		// ---------- Хорошее ----------
+		// ---------- Хорошее (ощутимое) ----------
 		add("tea", "Чай с молоком", "два чая: лечат и дают поглощение", Kind.GOOD, 8, (s, ps) -> {
 			for (ServerPlayer p : ps) {
 				ChaosMod.announce(p, "ЧАЙ С МОЛОКОМ!", "от всей души");
@@ -258,19 +296,44 @@ final class Events {
 				Fx.good(p);
 			}
 		});
-		add("fireworks", "Фейерверк-вечеринка", "салют в твою честь", Kind.GOOD, 6, (s, ps) -> {
-			for (ServerPlayer p : ps) {
-				ChaosMod.announce(p, "САЛЮТ!", "все смотрят на тебя");
-				ChaosMod.fireworkParty(lv(p), p.position(), 12);
-				Voice.say(lv(p), p.position(), "sabantuy", "Ведущий", "§a", "Сабантуй башлана!", 1.0);
-			}
-		});
 		add("heal", "Исцеление", "здоровье и сытость", Kind.GOOD, 6, (s, ps) -> {
 			for (ServerPlayer p : ps) {
 				String who = p.getStringUUID();
 				ChaosMod.announce(p, "ИСЦЕЛЕНИЕ!", "как новенький");
 				ChaosMod.run(lv(p), p.position(), "effect give " + who + " instant_health 1 3 true");
 				ChaosMod.run(lv(p), p.position(), "effect give " + who + " saturation 5 2 true");
+				Fx.good(p);
+			}
+		});
+		add("iron", "Дар земли", "12 железных слитков и 8 угля", Kind.GOOD, 6, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ДАР ЗЕМЛИ!", "железо и уголь");
+				Kit.give(p, "minecraft:iron_ingot", 12);
+				Kit.give(p, "minecraft:coal", 8);
+				Voice.say(lv(p), p.position(), "afarin", "Чат", "§a", "Афәрин! Работай, батыр.", 1.0);
+				Fx.good(p);
+			}
+		});
+		add("spirit", "Боевой дух", "сила и скорость на 90 секунд", Kind.GOOD, 6, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				String who = p.getStringUUID();
+				ChaosMod.announce(p, "БОЕВОЙ ДУХ!", "сила и скорость");
+				ChaosMod.run(lv(p), p.position(), "effect give " + who + " strength 90 0 true");
+				ChaosMod.run(lv(p), p.position(), "effect give " + who + " speed 90 1 true");
+				Fx.good(p);
+			}
+		});
+		add("fireproof", "Огнеупор", "огнестойкость на 3 минуты", Kind.GOOD, 5, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ОГНЕУПОР!", "огонь и лава не страшны 3 минуты");
+				ChaosMod.run(lv(p), p.position(), "effect give " + p.getStringUUID() + " fire_resistance 180 0 true");
+				Fx.good(p);
+			}
+		});
+		add("vision", "Зоркость", "ночное зрение на 5 минут", Kind.GOOD, 4, (s, ps) -> {
+			for (ServerPlayer p : ps) {
+				ChaosMod.announce(p, "ЗОРКОСТЬ!", "ночное зрение 5 минут");
+				ChaosMod.run(lv(p), p.position(), "effect give " + p.getStringUUID() + " night_vision 300 0 true");
 				Fx.good(p);
 			}
 		});

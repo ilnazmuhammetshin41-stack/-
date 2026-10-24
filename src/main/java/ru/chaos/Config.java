@@ -17,6 +17,10 @@ final class Config {
 	static String channel = "rus_landiya";
 	/** Включена ли система голосований. */
 	static boolean enabled = true;
+	/** Показывать сообщения чата Twitch в чате Minecraft (ник, цвет, текст). */
+	static boolean liveChat = true;
+	/** Не показывать в живом чате сообщения, которые просто голос «!1», «!2», «!3». */
+	static boolean liveHideVotes = true;
 	/** Первое голосование через столько секунд после старта мира. */
 	static int firstVoteSec = 120;
 	/** Дальше раз в столько секунд (после конца предыдущего события). */
@@ -41,6 +45,8 @@ final class Config {
 		}
 		channel = clean(p.getProperty("twitch_channel", channel));
 		enabled = Boolean.parseBoolean(p.getProperty("enabled", String.valueOf(enabled)).trim());
+		liveChat = Boolean.parseBoolean(p.getProperty("live_chat", String.valueOf(liveChat)).trim());
+		liveHideVotes = Boolean.parseBoolean(p.getProperty("live_chat_hide_votes", String.valueOf(liveHideVotes)).trim());
 		firstVoteSec = num(p, "first_vote_seconds", firstVoteSec, 5, 3600);
 		voteIntervalSec = num(p, "vote_interval_seconds", voteIntervalSec, 30, 7200);
 		voteDurationSec = num(p, "vote_duration_seconds", voteDurationSec, 10, 600);
@@ -52,6 +58,8 @@ final class Config {
 		Properties p = new Properties();
 		p.setProperty("twitch_channel", channel);
 		p.setProperty("enabled", String.valueOf(enabled));
+		p.setProperty("live_chat", String.valueOf(liveChat));
+		p.setProperty("live_chat_hide_votes", String.valueOf(liveHideVotes));
 		p.setProperty("first_vote_seconds", String.valueOf(firstVoteSec));
 		p.setProperty("vote_interval_seconds", String.valueOf(voteIntervalSec));
 		p.setProperty("vote_duration_seconds", String.valueOf(voteDurationSec));

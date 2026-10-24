@@ -137,6 +137,17 @@ final class Gear {
 				new String[] {"мощь III, огненные стрелы"}));
 	}
 
+	/** Предмет из сета предков (такие вещи события «дырявые карманы» не трогают). */
+	static boolean isGear(net.minecraft.world.item.ItemStack st) {
+		String n = st.getHoverName().getString();
+		for (Prize prize : PRIZES) {
+			if (prize.title().equals(n)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	static int totalPieces() {
 		return PRIZES.size();
 	}

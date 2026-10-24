@@ -65,6 +65,20 @@ final class Selftest {
 		check("parse обычного сообщения", m != null && m.user().equals("viewer1") && m.text().equals("!2"));
 		m = TwitchChat.parse("@badge-info=;color=#FF0000;display-name=Zrit :zrit!zrit@zrit.tmi.twitch.tv PRIVMSG #rus_landiya :привет: 1 всем");
 		check("parse с тегами и двоеточием", m != null && m.user().equals("zrit") && m.text().equals("привет: 1 всем"));
+		m = TwitchChat.parse("@badge-info=subscriber/3;badges=subscriber/3;color=#1E90FF;display-name=Zrit_Man;emotes=;id=1 :zrit_man!zrit_man@zrit_man.tmi.twitch.tv PRIVMSG #rus_landiya :Всем привет!");
+		check("parse ник, цвет, display-name", m != null && m.user().equals("zrit_man") && m.display().equals("Zrit_Man")
+				&& m.color() == 0x1E90FF && m.text().equals("Всем привет!"));
+		m = TwitchChat.parse("@color=;display-name= :noname!noname@noname.tmi.twitch.tv PRIVMSG #rus_landiya :привет");
+		check("parse без цвета и имени", m != null && m.color() == -1 && m.display().equals("noname"));
+		check("живой чат: чистка текста", Live.clean("  а\u0007б§c  ").equals("аб" + "c"));
+		check("живой чат: обрезка", Live.clean("x".repeat(500)).length() <= Live.MAX_LENGTH + 1);
+		int dark = Live.nickColor(new TwitchChat.ChatMessage("a", "a", 0x0000FF, "x"));
+		check("живой чат: тёмный цвет осветляется", (dark & 0xFF) > 0x80 && (dark >> 16) > 0x30);
+		int own = Live.nickColor(new TwitchChat.ChatMessage("a", "a", 0xFFAA00, "x"));
+		check("живой чат: яркий цвет не меняется", own == 0xFFAA00);
+		int def = Live.nickColor(new TwitchChat.ChatMessage("someone", "someone", -1, "x"));
+		check("живой чат: цвет по умолчанию стабилен", def == Live.nickColor(new TwitchChat.ChatMessage("someone", "someone", -1, "y")));
+		check("живой чат: формат сообщения", Live.format(new TwitchChat.ChatMessage("a", "Ник", 0xFF0000, "привет")).getString().equals("[Twitch] Ник: привет"));
 		check("parse PING не сообщение", TwitchChat.parse("PING :tmi.twitch.tv") == null);
 		check("parse JOIN не сообщение", TwitchChat.parse(":a!a@a.tmi.twitch.tv JOIN #rus_landiya") == null);
 		check("parse null", TwitchChat.parse(null) == null);
@@ -90,6 +104,16 @@ final class Selftest {
 		for (Events.Event e : Events.ALL) {
 			unique &= ids.add(e.id()) && e.weight() > 0 && !e.name().isEmpty();
 		}
+		int bad = 0;
+		int goodw = 0;
+		for (Events.Event e : Events.ALL) {
+			if (e.kind() == Events.Kind.BAD) {
+				bad += e.weight();
+			} else if (e.kind() == Events.Kind.GOOD) {
+				goodw += e.weight();
+			}
+		}
+		check("плохих событий больше, чем хороших (" + bad + " против " + goodw + ")", bad > goodw * 1.4);
 		check("события: уникальные id и веса", unique && Events.ALL.size() >= 20);
 		boolean distinct = true;
 		for (int i = 0; i < 200; i++) {

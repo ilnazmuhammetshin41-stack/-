@@ -25,9 +25,10 @@ final class TwitchChat implements WebSocket.Listener {
 	static final String URL = "wss://irc-ws.chat.twitch.tv:443";
 
 	/** Сообщение зрителя. */
-	record ChatMessage(String user, String text) {}
+	/** user: логин; display: отображаемое имя; color: цвет ника 0xRRGGBB или -1, если зритель его не выбрал. */
+	record ChatMessage(String user, String display, int color, String text) {}
 
-	private static final Pattern PRIVMSG = Pattern.compile("^(?:@\\S+ )?:([^!\\s]+)![^ ]+ PRIVMSG #\\S+ :(.*)$");
+	private static final Pattern PRIVMSG = Pattern.compile("^(?:@(\\S+) )?:([^!\\s]+)![^ ]+ PRIVMSG #\\S+ :(.*)$");
 	private static final Pattern VOTE = Pattern.compile("^!?([1-3])$");
 
 	private final String channel;
@@ -65,7 +66,34 @@ final class TwitchChat implements WebSocket.Listener {
 		if (!m.matches()) {
 			return null;
 		}
-		return new ChatMessage(m.group(1), m.group(2));
+		String tags = m.group(1) == null ? "" : m.group(1);
+		String user = m.group(2);
+		String display = unescape(tag(tags, "display-name"));
+		int color = -1;
+		String c = tag(tags, "color");
+		if (c.length() == 7 && c.charAt(0) == '#') {
+			try {
+				color = Integer.parseInt(c.substring(1), 16);
+			} catch (NumberFormatException ignored) {
+				color = -1;
+			}
+		}
+		return new ChatMessage(user, display.isBlank() ? user : display, color, m.group(3));
+	}
+
+	/** Значение тега IRC вида "a=1;b=2;color=#FF0000" (пусто, если тега нет). */
+	private static String tag(String tags, String key) {
+		for (String part : tags.split(";")) {
+			int eq = part.indexOf('=');
+			if (eq > 0 && part.substring(0, eq).equals(key)) {
+				return part.substring(eq + 1);
+			}
+		}
+		return "";
+	}
+
+	private static String unescape(String v) {
+		return v.replace("\\s", " ").replace("\\:", ";").replace("\\\\", "\\");
 	}
 
 	/** Текст сообщения -> номер варианта 1..3, либо 0, если это не голос. Принимаются "!2" и "2". */
@@ -150,6 +178,7 @@ final class TwitchChat implements WebSocket.Listener {
 	public void onOpen(WebSocket ws) {
 		socket = ws;
 		connected = true;
+		ws.sendText("CAP REQ :twitch.tv/tags\r\n", true);
 		ws.sendText("PASS SCHMOOPIIE\r\n", true);
 		ws.sendText("NICK justinfan" + (10000 + ThreadLocalRandom.current().nextInt(80000)) + "\r\n", true);
 		ws.sendText("JOIN #" + channel + "\r\n", true);
