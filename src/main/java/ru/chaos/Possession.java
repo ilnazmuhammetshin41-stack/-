@@ -773,7 +773,8 @@ final class Possession {
 
 	/** В кого вообще можно вселиться: живые мобы (не игрок, не безымянные служебные). */
 	static boolean isCandidate(EntityType<?> t) {
-		if (t == EntityType.PLAYER || t == EntityType.ARMOR_STAND) {
+		String id = idOf(t);
+		if (t == EntityType.PLAYER || t == EntityType.ARMOR_STAND || id.equals("mannequin")) {
 			return false;
 		}
 		try {

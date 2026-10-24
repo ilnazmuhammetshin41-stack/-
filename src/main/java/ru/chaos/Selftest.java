@@ -216,7 +216,6 @@ final class Selftest {
 		commands.add("summon evoker_fangs 0 120 0 {Warmup:4}");
 		commands.add("setblock 0 130 0 minecraft:cobweb keep");
 		commands.add("fill 0 130 0 0 130 0 minecraft:air replace minecraft:cobweb");
-		commands.add("kill @e[type=!player,x=0,y=120,z=0,distance=..8]");
 		commands.add("time set day");
 		commands.add("weather clear");
 		commands.add("kill @e[type=!player,x=0,y=100,z=0,distance=..6]");
