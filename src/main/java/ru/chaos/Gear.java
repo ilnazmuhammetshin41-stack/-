@@ -286,6 +286,29 @@ final class Gear {
 			}
 		});
 
+		// /gear — выдача сета вручную (потом это будут делать события игры)
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
+				dispatcher.register(Commands.literal("gear")
+						.executes(ctx -> {
+							ServerPlayer p = ctx.getSource().getPlayerOrException();
+							if (allDone(p)) {
+								ChaosMod.hint(p, "§cВесь сет уже выдан (/gear reset сбросит)");
+								return 0;
+							}
+							int stage = wonCount(p);
+							markWon(p, "manual" + stage);
+							giveStage(p, stage);
+							return 1;
+						})
+						.then(Commands.literal("all").executes(ctx -> {
+							giveAll(ctx.getSource().getPlayerOrException());
+							return 1;
+						}))
+						.then(Commands.literal("reset").executes(ctx -> {
+							reset(ctx.getSource().getPlayerOrException());
+							return 1;
+						}))));
+
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
 				dispatcher.register(Commands.literal("yul").executes(ctx -> {
 					yul(ctx.getSource().getPlayerOrException());

@@ -3,7 +3,7 @@
 	"id": "chaosmod",
 	"version": "${version}",
 	"name": "Chaos Mod",
-	"description": "Абсолютная ересь: бешеные големы, убегающие верстаки и случайный хаос.",
+	"description": "Хаос с чатом Twitch (в разработке).",
 	"authors": ["Me"],
 	"license": "MIT",
 	"environment": "*",

@@ -50,7 +50,28 @@ final class Kit {
 		return "{text:\"" + Fx.esc(text) + "\",color:\"" + color + "\",italic:false}";
 	}
 
-	/** Меч Хаоса из рулетки. */
+	// ====== Татарская еда ======
+
+	private static final String[][] FOOD = {
+			// предмет, название, описание, сытость, насыщение, модель
+			{"pumpkin_pie", "Эчпочмак", "Треугольник счастья. Әни пекла.", "10", "14", "echpochmak"},
+			{"cookie", "Чак-чак", "Мёд, тесто и любовь", "6", "10", "chak_chak"},
+			{"bread", "Губадия", "Праздничный пирог.", "10", "12", "gubadia"},
+			{"baked_potato", "Бәлеш", "Большой и горячий", "12", "14", "balesh"}
+	};
+
+	/** Еда для /give: kind 0..3 (эчпочмак, чак-чак, губадия, бәлеш). */
+	static String foodGive(int kind) {
+		String[] f = FOOD[kind % FOOD.length];
+		return "minecraft:" + f[0] + "[item_model=\"chaosmod:" + f[5] + "\"," + name(f[1], "gold") + ",lore=[" + line(f[2], "gray")
+				+ "],food={nutrition:" + f[3] + ",saturation:" + f[4] + "f}]";
+	}
+
+	static void giveFood(ServerPlayer p, int kind, int count) {
+		give(p, foodGive(kind), count);
+	}
+
+	/** Меч Хаоса. */
 	static String sword() {
 		return "minecraft:diamond_sword[item_model=\"chaosmod:chaos_sword\"," + name("Меч Хаоса", "light_purple")
 				+ ",enchantments={sharpness:5,looting:3,unbreaking:3}]";
@@ -93,7 +114,7 @@ final class Kit {
 		l.add(stick());
 		l.add(tea());
 		for (int i = 0; i < 4; i++) {
-			l.add(Halal.foodGive(i));
+			l.add(foodGive(i));
 		}
 		l.addAll(Gear.testItems());
 		return l;

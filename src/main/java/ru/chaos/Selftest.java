@@ -43,9 +43,6 @@ final class Selftest {
 		for (String item : Kit.testItems()) {
 			commands.add("item replace block 0 100 0 container.0 with " + item);
 		}
-		for (int i = 0; i < 4; i++) {
-			commands.add("summon item 0 101 0 {Item:" + Halal.food(i) + "}");
-		}
 		commands.add(ChaosMod.fireworkCmd(new Vec3(0.5, 101, 0.5), null, false, 20));
 		commands.add("bossbar add chaosmod:selftest \"тест\"");
 		commands.add("bossbar remove chaosmod:selftest");

@@ -7,14 +7,6 @@
   ],
   "subtitle": "chaosmod.voice"
  },
- "voice.cult_slava": {
-  "sounds": [
-   {
-    "name": "chaosmod:voice/cult_slava"
-   }
-  ],
-  "subtitle": "chaosmod.voice"
- },
  "voice.dragon_bird": {
   "sounds": [
    {
@@ -174,14 +166,6 @@
    }
   ],
   "subtitle": "chaosmod.voice"
- },
- "music.cult_dance": {
-  "sounds": [
-   {
-    "name": "chaosmod:music/cult_dance",
-    "stream": true
-   }
-  ]
  },
  "voice.cow_tea": {
   "sounds": [
