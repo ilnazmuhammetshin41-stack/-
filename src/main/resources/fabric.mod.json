@@ -4,11 +4,18 @@
 	"version": "${version}",
 	"name": "Chaos Mod",
 	"description": "Хаос с чатом Twitch (в разработке).",
-	"authors": ["Me"],
+	"authors": [
+		"Me"
+	],
 	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
-		"main": ["ru.chaos.ChaosMod"]
+		"main": [
+			"ru.chaos.ChaosMod"
+		],
+		"client": [
+			"ru.chaos.ChaosClient"
+		]
 	},
 	"depends": {
 		"fabricloader": ">=0.19.1",

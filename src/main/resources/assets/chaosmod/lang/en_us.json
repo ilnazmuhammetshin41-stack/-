@@ -1,1 +1,6 @@
-{"chaosmod.voice":"Voice"}
+{
+ "key.chaosmod.possess": "Possess mob / leave mob",
+ "key.chaosmod.ability": "Mob ability",
+ "key.category.chaosmod.main": "Chaos Mod",
+ "chaosmod.voice": "Voice"
+}

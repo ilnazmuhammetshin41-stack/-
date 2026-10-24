@@ -1,1 +1,6 @@
-{"chaosmod.voice":"Голос"}
+{
+ "key.chaosmod.possess": "Вселиться в моба / выйти из моба",
+ "key.chaosmod.ability": "Способность моба",
+ "key.category.chaosmod.main": "Chaos Mod",
+ "chaosmod.voice": "Голос"
+}

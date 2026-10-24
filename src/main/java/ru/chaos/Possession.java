@@ -17,9 +17,6 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -27,8 +24,6 @@ import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -475,7 +470,7 @@ final class Possession {
 	static boolean enter(ServerPlayer p, Form f, Entity consumed) {
 		ServerLevel level = (ServerLevel) p.level();
 		if (isPossessed(p)) {
-			ChaosMod.hint(p, "§cТы уже в чужом теле: /out");
+			ChaosMod.hint(p, "§cТы уже в чужом теле: V или /out");
 			return false;
 		}
 		if (p.isCreative() || p.isSpectator()) {
@@ -532,9 +527,9 @@ final class Possession {
 		}
 		Fx.particles(level, at.add(0, 1, 0), "minecraft:soul_fire_flame", 0.6, 0.05, 40);
 		Fx.sound(level, at, "minecraft:particle.soul_escape", 3, 0.8);
-		ChaosMod.announce(p, "ТЫ — " + f.name().toUpperCase(), "способность: " + f.ability().name() + " (ПКМ), выход: /out или 3×Shift");
+		ChaosMod.announce(p, "ТЫ — " + f.name().toUpperCase(), "R — " + f.ability().name() + ", V — выйти");
 		p.sendSystemMessage(Component.literal("§d[Вселение] §fТы теперь §e" + f.name() + "§f. Здоровье моба: §c" + (int) f.hp()
-				+ "§f. §7ПКМ или /ab — " + f.ability().name() + ". Выйти: /out или трижды быстро Shift. Время: " + Config.possessSeconds + " с."));
+				+ "§f. §7Кнопка R — " + f.ability().name() + ". Выйти: кнопка V (или /out, или трижды быстро Shift). Время: " + Config.possessSeconds + " с."));
 		return true;
 	}
 
@@ -649,26 +644,6 @@ final class Possession {
 			}
 		});
 
-		// Способность: правая кнопка мыши
-		UseItemCallback.EVENT.register((player, level, hand) -> {
-			if (hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer sp && isPossessed(sp)) {
-				useAbility(sp);
-			}
-			return InteractionResult.PASS;
-		});
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-			if (hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer sp && isPossessed(sp)) {
-				useAbility(sp);
-			}
-			return InteractionResult.PASS;
-		});
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-			if (hand == InteractionHand.MAIN_HAND && player instanceof ServerPlayer sp && isPossessed(sp)) {
-				useAbility(sp);
-			}
-			return InteractionResult.PASS;
-		});
-
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			try {
 				tick(server);
@@ -699,10 +674,14 @@ final class Possession {
 			dispatcher.register(Commands.literal("possess")
 					.executes(c -> {
 						ServerPlayer p = c.getSource().getPlayerOrException();
+						if (isPossessed(p)) {
+							exit(p, "ты вышел сам", false);
+							return 1;
+						}
 						ServerLevel level = (ServerLevel) p.level();
 						LivingEntity t = target(p, level, 12);
 						if (t == null) {
-							ChaosMod.hint(p, "§7Смотри на моба (до 12 блоков) или /possess <имя>. Известные души: /possess souls");
+							ChaosMod.hint(p, "§7Смотри на моба (до 12 блоков) и жми V. Известные души: /possess souls");
 							return 0;
 						}
 						String id = idOf(t.getType());
@@ -880,7 +859,7 @@ final class Possession {
 				long cd = Math.max(0, s.lastAbility + s.form.ability().cooldown() - now);
 				long left = Math.max(0, Config.possessSeconds - (now - s.startedAt) / 20);
 				ChaosMod.hint(p, "§d" + s.form.name() + " §7| §cHP " + (int) Math.ceil(s.hp) + "/" + (int) s.form.hp()
-						+ " §7| §e" + s.form.ability().name() + (cd == 0 ? " §aготова" : " §7" + (cd / 20 + 1) + " с")
+						+ " §7| §eR: " + s.form.ability().name() + (cd == 0 ? " §aготова" : " §7" + (cd / 20 + 1) + " с") + " §7| V: выйти"
 						+ " §7| §f" + left + " с");
 			}
 		}
