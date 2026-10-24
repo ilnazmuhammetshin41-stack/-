@@ -223,9 +223,9 @@ final class Selftest {
 		commands.add("kill @e[type=!player,x=0,y=120,z=0,distance=..6]");
 		commands.add("kill @e[type=!player,x=0,y=150,z=0,distance=..6]");
 
-		for (net.minecraft.world.entity.EntityType<?> t : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE) {
-			if (Possession.isCandidate(t)) {
-				commands.add("summon " + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(t) + " 0 101 0 {NoAI:1b,Silent:1b,"
+		for (net.minecraft.world.entity.EntityType<?> et : net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE) {
+			if (Possession.isCandidate(et)) {
+				commands.add("summon " + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(et) + " 0 101 0 {NoAI:1b,Silent:1b,"
 						+ "Invulnerable:1b,PersistenceRequired:1b,NoGravity:1b,Tags:[\"chaos_costume\"]}");
 				commands.add("kill @e[tag=chaos_costume]");
 			}

@@ -625,7 +625,7 @@ final class Possession {
 			ServerLevel level = (ServerLevel) p.level();
 			Fx.sound(level, p.position(), "minecraft:entity.generic.hurt", 1.2, 1.0);
 			if (s.hp <= 0) {
-				exit(p, "тело " + s.form().name() + " уничтожено", true);
+				exit(p, "тело " + s.form.name() + " уничтожено", true);
 			}
 			return false;
 		});
@@ -790,7 +790,7 @@ final class Possession {
 		if (s == null) {
 			return;
 		}
-		Ability ab = s.form().ability();
+		Ability ab = s.form.ability();
 		long left = s.lastAbility + ab.cooldown() - ChaosMod.now;
 		if (left > 0) {
 			ChaosMod.hint(p, "§7" + ab.name() + ": ещё " + (left / 20 + 1) + " с");
@@ -841,28 +841,28 @@ final class Possession {
 			}
 			s.shiftWas = shift;
 
-			String f = s.form().id();
+			String f = s.form.id();
 			// особенности мобов
 			if (s.hp <= 0) {
-				exit(p, "тело " + s.form().name() + " уничтожено", true);
+				exit(p, "тело " + s.form.name() + " уничтожено", true);
 				continue;
 			}
 			if (now % 20 == 0) {
-				if (BURNS_IN_SUN.contains(f) && level.isDay() && !level.isRaining() && level.canSeeSky(p.blockPosition()) && !p.isInWater()) {
+				if (BURNS_IN_SUN.contains(f) && level.isBrightOutside() && !level.isRaining() && level.canSeeSky(p.blockPosition()) && !p.isInWater()) {
 					p.setRemainingFireTicks(60);
 				}
 				if (f.equals("enderman") && (p.isInWater() || (level.isRaining() && level.canSeeSky(p.blockPosition())))) {
 					s.hp -= 1;
 					Fx.sound(level, p.position(), "minecraft:entity.enderman.hurt", 1.5, 1.0);
 				}
-				if (s.form().swim() && !p.isInWater()) {
+				if (s.form.swim() && !p.isInWater()) {
 					s.hp -= 1;
 					ChaosMod.run(level, p.position(), "effect give " + p.getStringUUID() + " slowness 2 3 true");
 				}
 				if (f.equals("chicken")) {
 					ChaosMod.run(level, p.position(), "effect give " + p.getStringUUID() + " slow_falling 3 0 true");
 				}
-				if (s.form().fly() && !p.getAbilities().flying && !p.onGround()) {
+				if (s.form.fly() && !p.getAbilities().flying && !p.onGround()) {
 					p.getAbilities().flying = true;
 					p.onUpdateAbilities();
 				}
@@ -876,10 +876,10 @@ final class Possession {
 			// подсказка над панелью
 			if (now - s.lastHint >= 10) {
 				s.lastHint = now;
-				long cd = Math.max(0, s.lastAbility + s.form().ability().cooldown() - now);
+				long cd = Math.max(0, s.lastAbility + s.form.ability().cooldown() - now);
 				long left = Math.max(0, Config.possessSeconds - (now - s.startedAt) / 20);
-				ChaosMod.hint(p, "§d" + s.form().name() + " §7| §cHP " + (int) Math.ceil(s.hp) + "/" + (int) s.form().hp()
-						+ " §7| §e" + s.form().ability().name() + (cd == 0 ? " §aготова" : " §7" + (cd / 20 + 1) + " с")
+				ChaosMod.hint(p, "§d" + s.form.name() + " §7| §cHP " + (int) Math.ceil(s.hp) + "/" + (int) s.form.hp()
+						+ " §7| §e" + s.form.ability().name() + (cd == 0 ? " §aготова" : " §7" + (cd / 20 + 1) + " с")
 						+ " §7| §f" + left + " с");
 			}
 		}
