@@ -71,7 +71,7 @@ final class Dread {
 
 	private static int loadStage(ServerPlayer p) {
 		int st = 0;
-		for (String t : p.getTags()) {
+		for (String t : p.entityTags()) {
 			if (t.startsWith(TAG_PREFIX)) {
 				try {
 					st = Math.max(st, Integer.parseInt(t.substring(TAG_PREFIX.length())));

@@ -72,6 +72,6 @@ public class Watcher implements ModInitializer {
 	}
 
 	private static void info(ServerPlayer p, String text) {
-		p.displayClientMessage(Component.literal(text), true);
+		p.sendSystemMessage(Component.literal(text), true);
 	}
 }
