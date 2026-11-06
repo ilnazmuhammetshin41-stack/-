@@ -80,7 +80,7 @@ final class Util {
 	/** Ответы Minecraft, которые не являются ошибкой мода. */
 	private static final String[] HARMLESS = {"Nothing changed", "No player was found", "No entity was found",
 			"was not visible for anybody", "too far away", "Could not set the", "No targets matched", "already",
-			"No blocks were filled", "No chunks were", "No bossbar exists"};
+			"No blocks were filled", "No chunks were", "No bossbar exists", "have the requested effect"};
 
 	/** Источник команд: успехи молчат, ошибки пишутся в лог и считаются. */
 	private static CommandSource quiet(String command) {

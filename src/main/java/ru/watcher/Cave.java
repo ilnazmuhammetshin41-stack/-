@@ -215,7 +215,6 @@ final class Cave {
 		// 2) шахта: гильза 5x5, внутри 3x3 воздуха, лестница у южной стены
 		fill(l, at, ex - 2, y0, ez - 2, ex + 2, sy + 2, ez + 2, "minecraft:deepslate_bricks");
 		fill(l, at, ex - 1, y0 + 1, ez - 1, ex + 1, sy + 3, ez + 1, "minecraft:air");
-		fill(l, at, ex, y0 + 1, ez + 1, ex, sy + 1, ez + 1, "minecraft:ladder[facing=north]");
 
 		// 3) лабиринт
 		List<int[]> path = spiral();
@@ -223,7 +222,7 @@ final class Cave {
 			int[] n = path.get(i);
 			int nx = nodeX(ex, n[0]);
 			int nz = nodeZ(ez, n[1]);
-			carve(l, at, nx, nz, nx, nz, y0, 2, 3);
+			carve(l, at, nx, nz, nx, nz, y0, i == 0 ? 1 : 2, 3);     // у шахты 3x3: опорная стена лестницы остаётся
 			if (i + 1 < path.size()) {
 				int[] m = path.get(i + 1);
 				carve(l, at, nx, nz, nodeX(ex, m[0]), nodeZ(ez, m[1]), y0, 1, 3);
@@ -240,6 +239,8 @@ final class Cave {
 				}
 			}
 		}
+		// лестница вдоль южной стены шахты, сверху донизу (после коридоров, чтобы их вырезы её не стёрли)
+		fill(l, at, ex, y0 + 1, ez + 1, ex, sy + 1, ez + 1, "minecraft:ladder[facing=north]");
 		// паутина в углах
 		for (int k = 0; k < 30; k++) {
 			int[] n = path.get(rnd.nextInt(path.size()));
