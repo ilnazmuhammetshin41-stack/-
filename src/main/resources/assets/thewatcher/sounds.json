@@ -440,6 +440,15 @@
   ],
   "subtitle": "thewatcher.fx"
  },
+ "fx.ending_thanks": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/ending_thanks",
+    "stream": true
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
  "fx.hum": {
   "sounds": [
    {

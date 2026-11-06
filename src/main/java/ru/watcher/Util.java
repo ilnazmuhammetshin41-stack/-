@@ -170,6 +170,42 @@ final class Util {
 		}
 	}
 
+	/** Как runAs, но молча: ответ и ошибка не считаются (для команд «снять, если было»). */
+	static boolean tryAs(ServerPlayer p, String command) {
+		ServerLevel level = (ServerLevel) p.level();
+		MinecraftServer server = level.getServer();
+		CommandSourceStack src = server.createCommandSourceStack()
+				.withSource(new CommandSource() {
+					@Override
+					public void sendSystemMessage(Component message) {
+					}
+
+					@Override
+					public boolean acceptsSuccess() {
+						return false;
+					}
+
+					@Override
+					public boolean acceptsFailure() {
+						return false;
+					}
+
+					@Override
+					public boolean shouldInformAdmins() {
+						return false;
+					}
+				})
+				.withLevel(level)
+				.withPosition(p.position())
+				.withEntity(p);
+		try {
+			server.getCommands().getDispatcher().execute(command, src);
+			return true;
+		} catch (Exception e) {
+			return false;
+		}
+	}
+
 	static String n(double v) {
 		return String.format(Locale.ROOT, "%.3f", v);
 	}

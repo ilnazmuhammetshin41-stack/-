@@ -219,9 +219,12 @@ final class Boss {
 			c.at(30, () -> Util.title(p, "{text:\"ТЫ ПРОШЁЛ ИГРУ\",color:\"gold\",bold:true}", 10, 80, 20));
 			c.at(160, () -> Util.title(p, "{text:\"Спасибо, что смотрел\",color:\"white\",bold:true}", 10, 80, 20));
 			c.at(290, () -> Util.title(p, "{text:\"Теперь ты смотришь\",color:\"dark_red\",bold:true}", 10, 90, 20));
-			c.at(440, () -> Util.title(p, "{text:\"КОНЕЦ\",color:\"gold\",bold:true}", 20, 200, 40));
+			// голосовое-благодарность после победы, потом последняя надпись
+			c.at(330, () -> Voice.fx(p, "ending_thanks", 1.0, 1.0));
+			int end = 330 + Voice.fxTicks("ending_thanks") + 60;
+			c.at(end, () -> Util.title(p, "{text:\"КОНЕЦ\",color:\"gold\",bold:true}", 20, 200, 40));
 			if (demo) {
-				c.end(700);        // проверочный показ: после титров игрок возвращается
+				c.end(end + 280);  // проверочный показ: после титров игрок возвращается
 			}
 			// настоящий финал: игрок остаётся стоять на месте Пугала (сценка не завершается; /reset снимает её)
 		}, null);

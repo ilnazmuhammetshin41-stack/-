@@ -97,11 +97,24 @@ final class Cut {
 		return true;
 	}
 
+	/** Во время сценки игрок стоит: нет ни ходьбы, ни прыжка (сила прыжка обнуляется), и нет ночной «тьмы» обзора. */
 	private void freezeEffects() {
+		Util.tryAs(p, "effect clear @s minecraft:darkness");
 		Util.runAs(p, "effect give @s minecraft:slowness 900 255 true");
-		Util.runAs(p, "effect give @s minecraft:jump_boost 900 128 true");
 		Util.runAs(p, "effect give @s minecraft:resistance 900 4 true");
 		Util.runAs(p, "effect give @s minecraft:invisibility 900 0 true");
+		Util.tryAs(p, "attribute @s minecraft:jump_strength modifier remove thewatcher:nojump");
+		Util.runAs(p, "attribute @s minecraft:jump_strength modifier add thewatcher:nojump -1 add_multiplied_total");
+	}
+
+	private static final String[] FROZEN = {"slowness", "jump_boost", "resistance", "invisibility", "night_vision", "blindness", "darkness"};
+
+	/** Снять всё, что держит игрока в сценке (в том числе запрет прыжка). */
+	private static void unfreeze(ServerPlayer p) {
+		for (String e : FROZEN) {
+			Util.tryAs(p, "effect clear @s minecraft:" + e);
+		}
+		Util.tryAs(p, "attribute @s minecraft:jump_strength modifier remove thewatcher:nojump");
 	}
 
 	private void placeCamera() {
@@ -170,9 +183,7 @@ final class Cut {
 		for (UUID a : actors) {
 			Actors.kill(level, a);
 		}
-		for (String e : new String[] {"slowness", "jump_boost", "resistance", "invisibility", "night_vision", "blindness"}) {
-			Util.runAs(p, "effect clear @s minecraft:" + e);
-		}
+		unfreeze(p);
 		if (toField) {
 			World.setDay(level, false);
 			if (returnBack) {
@@ -201,9 +212,7 @@ final class Cut {
 	}
 
 	private static void clearEffects(ServerPlayer p) {
-		for (String e : new String[] {"slowness", "jump_boost", "resistance", "invisibility", "night_vision", "blindness"}) {
-			Util.runAs(p, "effect clear @s minecraft:" + e);
-		}
+		unfreeze(p);
 	}
 
 	/**

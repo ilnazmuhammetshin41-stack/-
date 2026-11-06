@@ -257,6 +257,11 @@ final class Selftest {
 		String id = String.valueOf(idx);
 		boolean started = Scenes.play(fp, id, true, null);
 		check("сцена " + id + " стартовала", started);
+		if (idx == 1) {
+			// во время сцены прыжок запрещён (модификатор силы прыжка стоит), затемнение обзора снято
+			Util.later(30, () -> check("во время сцены прыжок запрещён",
+					Util.tryAs(fp, "attribute @s minecraft:jump_strength modifier remove thewatcher:nojump")));
+		}
 		Util.later(40, () -> waitFor("сцена " + id + " закончилась", () -> !Cut.active(fp), 9000, () -> {
 			Util.LOGGER.info("SELFTEST: сцена {} прошла, ошибок команд пока {}", id, Util.failures);
 			scene(level, fp, idx + 1);
@@ -268,6 +273,7 @@ final class Selftest {
 	private static void afterScenes(ServerLevel level, FakePlayer fp) {
 		fp.setPos(0.5, 130, 0.5);
 		check("после сцен игрок вернулся", Math.abs(fp.getX() - 0.5) < 5 && fp.getY() < 150);
+		check("после сцен прыжок вернулся", !Util.tryAs(fp, "attribute @s minecraft:jump_strength modifier remove thewatcher:nojump"));
 		Scare.phone(fp);
 		check("картинка на весь экран надета", fp.getItemBySlot(EquipmentSlot.HEAD).is(Items.PAPER));
 		Scare.face(fp);
