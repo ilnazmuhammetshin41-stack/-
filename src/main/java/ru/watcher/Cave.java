@@ -13,13 +13,13 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * «Нора»: закрытый подземный лабиринт 101x101 под землёй, вход через шахту с лестницей.
+ * «Нора»: закрытый подземный лабиринт 129x129 под землёй (64 узла-перекрёстка), вход через шахту с лестницей.
  * Внутри три зала с Глазами. Чем дольше игрок в пещере, тем хуже (давление растёт с 1-й по 20-ю минуту).
  */
 final class Cave {
 
-	static final int HALF = 50;
-	static final int GRID = 7;
+	static final int HALF = 64;
+	static final int GRID = 8;
 	static final int STEP = 14;
 	/** Сколько ударов нужно, чтобы разбить Глаз. */
 	static final int HITS_NEEDED = 6;
@@ -230,7 +230,7 @@ final class Cave {
 		int z = 3;
 		path.add(new int[] {x, z});
 		int[][] dirs = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
-		int[] lens = {1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6};   // 48 шагов = 49 узлов сетки 7x7
+		int[] lens = {1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 7};   // 63 шага = 64 узла сетки 8x8
 		int d = 0;
 		for (int len : lens) {
 			for (int k = 0; k < len; k++) {
@@ -292,6 +292,12 @@ final class Cave {
 				}
 			}
 		}
+		// дополнительные комнаты 9x9: на каждом пятом узле пути (кроме залов с Глазами)
+		for (int i = 5; i < path.size(); i += 5) {
+			int rx = nodeX(ex, path.get(i)[0]);
+			int rz = nodeZ(ez, path.get(i)[1]);
+			fill(l, at, rx - 4, y0 + 1, rz - 4, rx + 4, y0 + 4, rz + 4, "minecraft:air");
+		}
 		// лестница вдоль южной стены шахты, сверху донизу (после коридоров, чтобы их вырезы её не стёрли)
 		fill(l, at, ex, y0 + 1, ez + 1, ex, sy + 1, ez + 1, "minecraft:ladder[facing=north]");
 		// паутина в углах
@@ -318,16 +324,16 @@ final class Cave {
 		}
 
 		// сундуки с добычей у стен коридоров
-		for (int k = 0; k < 8; k++) {
+		for (int k = 0; k < 10; k++) {
 			int[] n = path.get(3 + rnd.nextInt(path.size() - 6));
 			int cx = nodeX(ex, n[0]) + 2;
 			int cz = nodeZ(ez, n[1]) + 2 - 4 * rnd.nextInt(2);
 			set(l, at, cx, y0 + 1, cz, "minecraft:chest[facing=west]{LootTable:\"thewatcher:chests/cave\"}");
 		}
 
-		// 4) три зала с Глазами: на 17-м, 33-м и 49-м узле пути
+		// 4) три зала с Глазами: на трети, на двух третях и в конце пути (22-й, 43-й и 64-й узел)
 		for (int k = 0; k < 3; k++) {
-			int[] n = path.get(16 * (k + 1));
+			int[] n = path.get((path.size() - 1) * (k + 1) / 3);
 			int nx = nodeX(ex, n[0]);
 			int nz = nodeZ(ez, n[1]);
 			fill(l, at, nx - 6, y0 + 1, nz - 6, nx + 6, y0 + 5, nz + 6, "minecraft:air");

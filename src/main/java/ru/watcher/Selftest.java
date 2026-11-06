@@ -222,8 +222,8 @@ final class Selftest {
 		int y0 = Quest.caveY;
 		check("лестница в шахте", level.getBlockState(new BlockPos(Quest.exX, y0 + 3, Quest.exZ + 1)).is(Blocks.LADDER));
 		check("шахта свободна", level.getBlockState(new BlockPos(Quest.exX, y0 + 3, Quest.exZ)).isAir());
-		check("плита вокруг коридоров", level.getBlockState(new BlockPos(Quest.exX + 49, y0 + 2, Quest.exZ + 49)).is(Blocks.DEEPSLATE));
-		check("путь лабиринта из 49 узлов", Cave.spiral().size() == 49);
+		check("плита вокруг коридоров", level.getBlockState(new BlockPos(Quest.exX + 60, y0 + 2, Quest.exZ + 60)).is(Blocks.DEEPSLATE));
+		check("путь лабиринта из 64 узлов", Cave.spiral().size() == 64);
 		check("координаты входа показываются", Cave.coords(true).contains("Вход в Нору") && Cave.coords(true).contains("Глазом 1"));
 		check("руды в стенах пещеры", ores(level, Quest.exX, Quest.caveY, Quest.exZ) > 0);
 		check("три зала с Глазами", Quest.eyeX[0] != 0 && Quest.eyeX[1] != 0 && Quest.eyeX[2] != 0);
@@ -236,7 +236,7 @@ final class Selftest {
 		check("таблица добычи сундуков", exists("/data/thewatcher/loot_table/chests/cave.json"));
 		check("сундуки с едой стоят в пещере", chests(level, Quest.exX, Quest.caveY, Quest.exZ) > 0);
 		check("руд в пять раз больше", ores(level, Quest.exX, Quest.caveY, Quest.exZ) > 120);
-		check("ломаная пещеры", Cave.polyline().size() == 48 * Cave.STEP + 1);
+		check("ломаная пещеры", Cave.polyline().size() == 63 * Cave.STEP + 1);
 		check("ближайшая точка ломаной", Cave.nearestIndex(Cave.polyline().get(100)) == 100);
 		Vec3 inside = Cave.polyline().get(100);
 		fp.setPos(inside.x, inside.y, inside.z);
@@ -373,8 +373,8 @@ final class Selftest {
 	/** Сколько рудных блоков в стенах коридоров вокруг входа (проверка, что руды появились). */
 	private static int ores(ServerLevel level, int ex, int y0, int ez) {
 		int n = 0;
-		for (int x = ex - 50; x <= ex + 50; x++) {
-			for (int z = ez - 50; z <= ez + 50; z++) {
+		for (int x = ex - 64; x <= ex + 64; x++) {
+			for (int z = ez - 64; z <= ez + 64; z++) {
 				for (int y = y0 + 1; y <= y0 + 3; y++) {
 					String id = level.getBlockState(new BlockPos(x, y, z)).getBlock().toString();
 					if (id.contains("_ore")) {
@@ -389,8 +389,8 @@ final class Selftest {
 	/** Сколько сундуков в пещере (проверка, что сундуки с едой поставились). */
 	private static int chests(ServerLevel level, int ex, int y0, int ez) {
 		int n = 0;
-		for (int x = ex - 50; x <= ex + 50; x++) {
-			for (int z = ez - 50; z <= ez + 50; z++) {
+		for (int x = ex - 64; x <= ex + 64; x++) {
+			for (int z = ez - 64; z <= ez + 64; z++) {
 				if (level.getBlockState(new BlockPos(x, y0 + 1, z)).is(Blocks.CHEST)) {
 					n++;
 				}

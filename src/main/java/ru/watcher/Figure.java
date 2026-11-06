@@ -147,7 +147,7 @@ final class Figure {
 			s.safe = 0;
 		}
 		if ((!lit || inCave) && now % 10 == 0) {
-			double step = hunt ? 0.9 : 0.65;          // 65% прежней скорости
+			double step = hunt ? 0.72 : 0.52;         // ещё на 20% медленнее (52% от первоначальной скорости)
 			if (observed) {
 				// смотришь на него: оно застыло (не двигается и не исчезает)
 			} else if (inCave ? caveStepPaced(level, p, s, fig, step) : stepToward(level, p, fig, step)) {
