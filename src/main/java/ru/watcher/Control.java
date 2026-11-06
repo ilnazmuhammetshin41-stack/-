@@ -22,7 +22,8 @@ final class Control {
 			"§ewhisper §f[1..6 | ruslan | all]   шёпоты; ruslan: реплики с именем; all: послушать все",
 			"§ecave §fbuild | tp | start | pressure <минут> | status   пещера",
 			"§eeye §f1..3   разбить Глаз (запустит его сцену)   §eboss   §eending   §edie   §ereset",
-			"§evoice §fID   §efx §fимя   §eevent §f[имя]   §efigure   §estage §f0..3   §eheart §f0..1   §efield   §estatus   §eoff/on");
+			"§evoice §fID | all   §efx §fимя | all   §eevent §f[имя | all]   §efigure   §estage §f0..3   §eheart §f0..1   §efield   §estatus   §eoff/on",
+			"§eall §f= всё подряд: сцены, шёпоты, события, скримеры, звуки (с титрами)");
 
 	private Control() {}
 
@@ -59,6 +60,9 @@ final class Control {
 				return "Стадия страха: " + n;
 			}
 			case "event" -> {
+				if (a1.equals("all")) {
+					return "Все события по очереди, около " + (eventAll(p) / 20) + " с";
+				}
 				if (a1.isEmpty()) {
 					Ambient.fire(p, 3);
 					return "Случайное событие";
@@ -69,6 +73,9 @@ final class Control {
 				return Dread.forceFigure(p) ? "Пугало где-то там." : "Не нашлось тёмного места. Встань в темноте или в пещере.";
 			}
 			case "scare" -> {
+				if (a1.equals("all")) {
+					return "Все скримеры по очереди, около " + (scareAll(p) / 20) + " с";
+				}
 				switch (a1) {
 					case "phone" -> Scare.phone(p);
 					case "face" -> Scare.face(p);
@@ -88,7 +95,13 @@ final class Control {
 			case "whisper" -> {
 				return whisper(p, a1);
 			}
+			case "all" -> {
+				return all(p);
+			}
 			case "voice" -> {
+				if (a1.equals("all")) {
+					return "Все реплики по очереди с титрами, около " + (voiceAll(p) / 20) + " с";
+				}
 				String key = find(a1);
 				if (key == null) {
 					return "Нет такой реплики. Пример: voice S3_01";
@@ -97,6 +110,9 @@ final class Control {
 				return key;
 			}
 			case "fx" -> {
+				if (a1.equals("all")) {
+					return "Все звуки по очереди (без гула и благодарности), около " + (fxAll(p) / 20) + " с";
+				}
 				if (!Lines.FX.containsKey(a1)) {
 					return "Есть: " + String.join(" ", Lines.FX.keySet());
 				}
@@ -182,16 +198,97 @@ final class Control {
 		}
 	}
 
+
+	// ====== «Всё подряд»: каждая функция ставит задачи в очередь и возвращает длительность в тиках ======
+
+	private static int whisperAll(ServerPlayer p) {
+		int t = 0;
+		for (String id : List.of("W_01", "W_02", "W_03", "W_04", "W_05", "W_06", "N_01", "N_02", "N_03")) {
+			final String fid = id;
+			Util.later(t, () -> Voice.say(p, fid));
+			t += Lines.get(id).ticks() + 30;
+		}
+		return t;
+	}
+
+	private static int voiceAll(ServerPlayer p) {
+		int t = 0;
+		for (Lines.Line l : Lines.ALL.values()) {
+			final String id = l.id();
+			Util.later(t, () -> Voice.say(p, id));
+			t += l.ticks() + 20;
+		}
+		return t;
+	}
+
+	private static int fxAll(ServerPlayer p) {
+		int t = 0;
+		for (String k : Lines.FX.keySet()) {
+			if (k.equals("ending_thanks") || k.equals("hum")) {
+				continue;
+			}
+			final String fk = k;
+			Util.later(t, () -> {
+				Util.bar(p, "§7звук: " + fk);
+				Voice.fx(p, fk, 1.0, 1.0);
+			});
+			t += Lines.FX.get(k) + 25;
+		}
+		return t;
+	}
+
+	private static int eventAll(ServerPlayer p) {
+		int t = 0;
+		for (String n : Ambient.NAMES.split(" ")) {
+			final String fn = n;
+			Util.later(t, () -> {
+				Util.bar(p, "§7событие: " + fn);
+				Ambient.byName(p, fn);
+			});
+			t += 20 * 14;
+		}
+		return t;
+	}
+
+	private static int scareAll(ServerPlayer p) {
+		int t = 0;
+		for (String n : new String[] {"phone", "face", "figure"}) {
+			final String fn = n;
+			Util.later(t, () -> {
+				switch (fn) {
+					case "phone" -> Scare.phone(p);
+					case "face" -> Scare.face(p);
+					default -> Scare.figure(p);
+				}
+			});
+			t += 20 * 10;
+		}
+		return t;
+	}
+
+	/** Всё подряд: все сцены с титрами, потом шёпоты, события, скримеры и звуки. */
+	private static String all(ServerPlayer p) {
+		boolean started = Cut.active(p);
+		if (started) {
+			return "Сейчас идёт сцена, подожди";
+		}
+		Scenes.playAll(p, 0, () -> {
+			int t1 = whisperAll(p) + 60;
+			Util.later(t1, () -> {
+				int t2 = eventAll(p) + 60;
+				Util.later(t2, () -> {
+					int t3 = scareAll(p) + 60;
+					Util.later(t3, () -> fxAll(p));
+				});
+			});
+		});
+		return "Всё подряд: сцены, потом шёпоты, события, скримеры и звуки";
+	}
+
 	private static String whisper(ServerPlayer p, String a) {
 		List<String> all = List.of("W_01", "W_02", "W_03", "W_04", "W_05", "W_06", "N_01", "N_02", "N_03");
 		if (a.equals("all")) {
-			int t = 0;
-			for (String id : all) {
-				final String fid = id;
-				Util.later(t, () -> Voice.say(p, fid));
-				t += Lines.get(id).ticks() + 30;
-			}
-			return "Все шёпоты по очереди";
+			return "Все шёпоты по очереди, около " + (whisperAll(p) / 20) + " с";
 		}
 		if (a.equals("ruslan") || a.equals("руслан")) {
 			Voice.say(p, "N_0" + (1 + ThreadLocalRandom.current().nextInt(3)));

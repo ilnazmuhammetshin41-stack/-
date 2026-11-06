@@ -41,11 +41,19 @@ final class Scenes {
 
 	/** Все сцены подряд (для проверки). */
 	static void playAll(ServerPlayer p, int index) {
+		playAll(p, index, null);
+	}
+
+	/** Все сцены подряд; по окончании выполняется done. */
+	static void playAll(ServerPlayer p, int index, Runnable done) {
 		if (index >= ALL.length) {
 			Util.bar(p, "Все сцены показаны");
+			if (done != null) {
+				done.run();
+			}
 			return;
 		}
-		if (!play(p, ALL[index], true, () -> playAll(p, index + 1))) {
+		if (!play(p, ALL[index], true, () -> playAll(p, index + 1, done))) {
 			Util.bar(p, "Сейчас уже идёт сцена");
 		}
 	}
