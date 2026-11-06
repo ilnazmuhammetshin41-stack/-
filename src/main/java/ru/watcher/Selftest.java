@@ -6,8 +6,11 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 
+import com.mojang.brigadier.CommandDispatcher;
+
 import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -146,6 +149,11 @@ final class Selftest {
 		check("обычный текст владельца не команда", chatter != null && !Watcher.accepts(chatter));
 		check("ник владельца по умолчанию", Config.owner.equals("ilnazj") && Config.channel.equals("rus_landiya"));
 		check("команда help отвечает", Control.HELP.contains("scene"));
+		CommandDispatcher<CommandSourceStack> d = s.getCommands().getDispatcher();
+		check("команда /watcher зарегистрирована", d.getRoot().getChild("watcher") != null);
+		check("команда /wt зарегистрирована", d.getRoot().getChild("wt") != null);
+		check("/watcher scene 1 разбирается без ошибок", d.parse("watcher scene 1", s.createCommandSourceStack()).getReader().canRead() == false);
+		check("первая минута: день", Quest.INTRO_TICKS == 1200);
 
 		// ненастоящий игрок
 		FakePlayer fp = FakePlayer.get(level);

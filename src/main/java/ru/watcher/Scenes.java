@@ -62,14 +62,17 @@ final class Scenes {
 
 	private static boolean prologue(ServerPlayer p, Runnable onEnd) {
 		return Cut.start(p, false, false, false, c -> {
-			c.black(0, 20 * 40);
-			int t = 30;
+			c.black(0, 20 * 50);
+			c.at(30, () -> World.setDay(c.level, false));      // игрок «заснул»: под чёрным экраном наступает ночь
+			int t = 100;
 			c.at(t, () -> Voice.fx(p, "breath", 0.8, 1.0));
-			t += 90;
+			t += 220;
 			t = c.voice(t, "S0_01");
+			t += 50;
 			t = c.voice(t, "S0_02");
+			t += 70;
 			c.at(t, () -> Util.playHead(p, "thewatcher:voice.s0_laugh", "voice", 1.0, 1.0));
-			t += Lines.get("S0_laugh").ticks() + 30;
+			t += Lines.get("S0_laugh").ticks() + 80;
 			c.end(t);
 		}, onEnd);
 	}

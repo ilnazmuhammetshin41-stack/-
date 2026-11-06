@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.commands.Commands;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -48,6 +49,7 @@ public class Watcher implements ModInitializer {
 
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			Quest.load(server);
+			World.dayScene = Quest.phase == 0;           // новая игра начинается днём
 			World.applyRules(server);
 			cleanup(server);
 			if (!Selftest.enabled()) {
@@ -74,8 +76,22 @@ public class Watcher implements ModInitializer {
 			return InteractionResult.PASS;
 		});
 
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) ->
-				dispatcher.register(Commands.literal("watcher")
+		// те же команды из игрового чата: напиши !scene 1 (без слэша), если /watcher по какой-то причине не работает
+		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> {
+			String text = message.decoratedContent().getString().trim();
+			if (!text.startsWith("!")) {
+				return true;
+			}
+			String res = Control.execute(((ServerLevel) sender.level()).getServer(), sender, text.substring(1));
+			if (res != null && !res.isEmpty()) {
+				Util.chat(sender, "§7" + res);
+			}
+			return false;
+		});
+
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> {
+			for (String name : new String[] {"watcher", "wt"}) {
+				dispatcher.register(Commands.literal(name)
 						.executes(ctx -> {
 							ServerPlayer p = ctx.getSource().getPlayerOrException();
 							Util.chat(p, Control.HELP);
@@ -88,7 +104,9 @@ public class Watcher implements ModInitializer {
 								Util.chat(p, "§7" + res);
 							}
 							return 1;
-						}))));
+						})));
+			}
+		});
 	}
 
 	/** Убрать остатки прошлой сессии: актёры, фигуры, замороженные звери, шкала босса. */

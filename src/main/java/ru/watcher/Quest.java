@@ -50,6 +50,9 @@ final class Quest {
 	static double bossHp = Boss.MAX_HP;
 
 	private static long lastNearDeath = -100000;
+	/** Сколько тиков игрок уже в мире до пролога (первую минуту всё обычно: день и тишина). */
+	private static int introTicks = 0;
+	static final int INTRO_TICKS = 20 * 60;
 
 	private Quest() {}
 
@@ -169,6 +172,7 @@ final class Quest {
 	/** Начать всё заново (структуры в мире остаются, поле и пещера используются снова). */
 	static void resetGame(MinecraftServer server) {
 		phase = 0;
+		introTicks = 0;
 		playTicks = 0;
 		caveTicks = 0;
 		exSet = false;
@@ -220,6 +224,16 @@ final class Quest {
 			return;
 		}
 		if (phase == 0) {
+			introTicks += 5;
+			if (!World.dayScene) {
+				World.setDay(level, true);          // первая минута: обычный день
+			}
+			if (introTicks == INTRO_TICKS - 100) {
+				Util.bar(p, "§8Клонит в сон...");
+			}
+			if (introTicks < INTRO_TICKS) {
+				return;
+			}
 			if (Scenes.play(p, "0", false, () -> {
 				phase = 1;
 				if (!exSet) {
