@@ -191,6 +191,7 @@ final class Selftest {
 		check("лестница в шахте", level.getBlockState(new BlockPos(Quest.exX, y0 + 3, Quest.exZ + 1)).is(Blocks.LADDER));
 		check("шахта свободна", level.getBlockState(new BlockPos(Quest.exX, y0 + 3, Quest.exZ)).isAir());
 		check("плита вокруг коридоров", level.getBlockState(new BlockPos(Quest.exX + 49, y0 + 2, Quest.exZ + 49)).is(Blocks.DEEPSLATE));
+		check("путь лабиринта из 49 узлов", Cave.spiral().size() == 49);
 		check("три зала с Глазами", Quest.eyeX[0] != 0 && Quest.eyeX[1] != 0 && Quest.eyeX[2] != 0);
 		check("алтарь в зале", level.getBlockState(new BlockPos(Quest.eyeX[0], Quest.eyeY[0], Quest.eyeZ[0])).is(Blocks.CHISELED_DEEPSLATE));
 		check("в зале есть воздух", level.getBlockState(new BlockPos(Quest.eyeX[1] + 3, Quest.eyeY[1] + 1, Quest.eyeZ[1] + 3)).isAir());

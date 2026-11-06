@@ -140,7 +140,7 @@ final class Cave {
 		int z = 3;
 		path.add(new int[] {x, z});
 		int[][] dirs = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}};
-		int[] lens = {1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6};
+		int[] lens = {1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 6};   // 48 шагов = 49 узлов сетки 7x7
 		int d = 0;
 		for (int len : lens) {
 			for (int k = 0; k < len; k++) {
