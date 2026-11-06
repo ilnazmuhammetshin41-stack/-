@@ -6,8 +6,14 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
+import org.slf4j.Logger;
+
+import com.mojang.logging.LogUtils;
+
+import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +23,8 @@ import net.minecraft.world.phys.Vec3;
 /** Общие помощники: планировщик, команды, звук, поиск места, "смотрит ли игрок". */
 final class Util {
 
+	static final Logger LOGGER = LogUtils.getLogger();
+
 	private Util() {}
 
 	private record Task(long at, Runnable run) {}
@@ -25,9 +33,11 @@ final class Util {
 
 	/** Счётчик тиков сервера (стоит на паузе вместе с игрой). */
 	static long now = 0;
+	/** Сколько команд мода не сработало (читает автотест). */
+	static int failures = 0;
 
 	static void later(int delayTicks, Runnable r) {
-		TASKS.add(new Task(now + delayTicks, r));
+		TASKS.add(new Task(now + Math.max(0, delayTicks), r));
 	}
 
 	static void runTasks() {
@@ -46,7 +56,8 @@ final class Util {
 			try {
 				t.run().run();
 			} catch (Exception e) {
-				e.printStackTrace();
+				LOGGER.warn("[watcher] ошибка в отложенной задаче: {}", e.toString());
+				failures++;
 			}
 		}
 	}
@@ -60,15 +71,102 @@ final class Util {
 		return ThreadLocalRandom.current().nextInt(from, to + 1);
 	}
 
+	static double randD(double from, double to) {
+		return ThreadLocalRandom.current().nextDouble(from, to);
+	}
+
 	// ====== Команды ======
 
+	/** Ответы Minecraft, которые не являются ошибкой мода. */
+	private static final String[] HARMLESS = {"Nothing changed", "No player was found", "No entity was found",
+			"was not visible for anybody", "too far away", "Could not set the", "No targets matched", "already"};
+
+	/** Источник команд: успехи молчат, ошибки пишутся в лог и считаются. */
+	private static CommandSource quiet(String command) {
+		return new CommandSource() {
+			@Override
+			public void sendSystemMessage(Component message) {
+				String text = message.getString();
+				for (String h : HARMLESS) {
+					if (text.contains(h)) {
+						return;
+					}
+				}
+				failures++;
+				LOGGER.warn("[watcher] команда не сработала: {} -> {}", command, text);
+			}
+
+			@Override
+			public boolean acceptsSuccess() {
+				return false;
+			}
+
+			@Override
+			public boolean acceptsFailure() {
+				return true;
+			}
+
+			@Override
+			public boolean shouldInformAdmins() {
+				return false;
+			}
+		};
+	}
+
+	/** Команда от имени сервера в точке pos. */
 	static void run(ServerLevel level, Vec3 pos, String command) {
 		MinecraftServer server = level.getServer();
 		CommandSourceStack src = server.createCommandSourceStack()
+				.withSource(quiet(command))
 				.withLevel(level)
-				.withPosition(pos)
-				.withSuppressedOutput();
+				.withPosition(pos);
 		server.getCommands().performPrefixedCommand(src, command);
+	}
+
+	/** Команда, в которой @s это игрок p (так не нужны ни UUID, ни ники). */
+	static void runAs(ServerPlayer p, String command) {
+		ServerLevel level = (ServerLevel) p.level();
+		MinecraftServer server = level.getServer();
+		CommandSourceStack src = server.createCommandSourceStack()
+				.withSource(quiet(command))
+				.withLevel(level)
+				.withPosition(p.position())
+				.withEntity(p);
+		server.getCommands().performPrefixedCommand(src, command);
+	}
+
+	/** Выполнить команду и узнать, удалась ли она (для правил игры, у которых в версиях разные названия). */
+	static boolean tryRun(ServerLevel level, Vec3 pos, String command) {
+		MinecraftServer server = level.getServer();
+		CommandSourceStack src = server.createCommandSourceStack()
+				.withSource(new CommandSource() {
+					@Override
+					public void sendSystemMessage(Component message) {
+					}
+
+					@Override
+					public boolean acceptsSuccess() {
+						return false;
+					}
+
+					@Override
+					public boolean acceptsFailure() {
+						return false;
+					}
+
+					@Override
+					public boolean shouldInformAdmins() {
+						return false;
+					}
+				})
+				.withLevel(level)
+				.withPosition(pos);
+		try {
+			server.getCommands().getDispatcher().execute(command, src);
+			return true;
+		} catch (Exception e) {
+			return false;
+		}
 	}
 
 	static String n(double v) {
@@ -81,17 +179,47 @@ final class Util {
 		return "[I;" + (int) (m >> 32) + "," + (int) m + "," + (int) (l >> 32) + "," + (int) l + "]";
 	}
 
-	/** Играет звук только для одного игрока, из конкретной точки (даёт направление). */
-	static void play(ServerLevel level, ServerPlayer p, String sound, String source, Vec3 at, double vol, double pitch) {
-		run(level, at, "playsound minecraft:" + sound + " " + source + " " + p.getStringUUID() + " "
-				+ n(at.x) + " " + n(at.y) + " " + n(at.z) + " " + n(vol) + " " + n(pitch));
+	// ====== Звук, чат, титры ======
+
+	/** Звук только для игрока p, из точки at (даёт направление). */
+	static void play(ServerPlayer p, String sound, String category, Vec3 at, double vol, double pitch) {
+		runAs(p, "playsound " + sound + " " + category + " @s " + n(at.x) + " " + n(at.y) + " " + n(at.z) + " "
+				+ n(vol) + " " + n(pitch));
 	}
 
-	static int brightness(ServerLevel level, BlockPos pos) {
-		return level.getMaxLocalRawBrightness(pos);
+	/** Звук прямо в голове игрока. */
+	static void playHead(ServerPlayer p, String sound, String category, double vol, double pitch) {
+		play(p, sound, category, p.position(), vol, pitch);
 	}
 
-	// ====== Взгляд ======
+	static void chat(ServerPlayer p, String text) {
+		try {
+			p.sendSystemMessage(Component.literal(text), false);
+		} catch (Exception e) {
+			LOGGER.warn("[watcher] не удалось отправить в чат: {}", e.toString());
+		}
+	}
+
+	static void bar(ServerPlayer p, String text) {
+		try {
+			p.sendSystemMessage(Component.literal(text), true);
+		} catch (Exception e) {
+			LOGGER.warn("[watcher] не удалось показать над хотбаром: {}", e.toString());
+		}
+	}
+
+	/** Крупная надпись по центру экрана. snbt: готовый текстовый компонент, например {text:"Привет"}. */
+	static void title(ServerPlayer p, String snbt, int fadeIn, int stay, int fadeOut) {
+		runAs(p, "title @s times " + fadeIn + " " + stay + " " + fadeOut);
+		runAs(p, "title @s subtitle \"\"");
+		runAs(p, "title @s title " + snbt);
+	}
+
+	static String esc(String s) {
+		return s.replace("\\", "\\\\").replace("\"", "\\\"");
+	}
+
+	// ====== Взгляд и поиск места ======
 
 	/** true, если точка попадает в конус взгляда игрока (cos угла: 0.8 ~ 37°, 0.975 ~ 13°). */
 	static boolean isLooking(ServerPlayer p, Vec3 target, double cos) {
@@ -103,7 +231,19 @@ final class Util {
 		return p.getLookAngle().dot(to.scale(1.0 / len)) > cos;
 	}
 
-	// ====== Поиск места ======
+	/** Единичный вектор «назад» от взгляда игрока (в горизонтали). */
+	static Vec3 backDir(ServerPlayer p) {
+		Vec3 look = p.getLookAngle();
+		double len = Math.hypot(look.x, look.z);
+		if (len < 0.01) {
+			return new Vec3(-1, 0, 0);
+		}
+		return new Vec3(-look.x / len, 0, -look.z / len);
+	}
+
+	static int brightness(ServerLevel level, BlockPos pos) {
+		return level.getMaxLocalRawBrightness(pos);
+	}
 
 	/** Можно ли встать: height блоков свободно (без жидкости), снизу твёрдый пол. */
 	static boolean standable(ServerLevel level, BlockPos feet, int height) {
@@ -159,5 +299,21 @@ final class Util {
 			}
 		}
 		return null;
+	}
+
+	/** Ждёт, пока блоки в точках загрузятся, потом выполняет действие (до maxTicks, иначе всё равно выполняет). */
+	static void whenLoaded(ServerLevel level, List<BlockPos> points, int maxTicks, Runnable then) {
+		boolean ok = true;
+		for (BlockPos q : points) {
+			if (!level.hasChunkAt(q)) {
+				ok = false;
+				break;
+			}
+		}
+		if (ok || maxTicks <= 0) {
+			then.run();
+			return;
+		}
+		later(5, () -> whenLoaded(level, points, maxTicks - 5, then));
 	}
 }

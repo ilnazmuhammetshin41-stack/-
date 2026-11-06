@@ -1,0 +1,22 @@
+{
+ "providers": [
+  {
+   "type": "bitmap",
+   "file": "thewatcher:font/phone.png",
+   "ascent": 52,
+   "height": 110,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "thewatcher:font/face.png",
+   "ascent": 52,
+   "height": 110,
+   "chars": [
+    ""
+   ]
+  }
+ ]
+}

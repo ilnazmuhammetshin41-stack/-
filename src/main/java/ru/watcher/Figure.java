@@ -9,20 +9,19 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Высокая фигура (Enderman без ИИ и звуков). Правила:
- * - пока ты на неё смотришь, она неподвижна;
- * - отвернулся, она становится ближе;
- * - свет её не пускает: она не заходит туда, где светло, и отступает, если ты стоишь на свету;
- * - если долго смотреть прямо на неё издалека, она исчезает;
- * - если она дошла до тебя со спины, будет плохо (но не смертельно).
+ * Пугало-преследователь (хаск в тыкве и соломе, без ИИ и звуков). Правила:
+ * - пока на него смотришь, оно неподвижно, отвернулся, оно становится ближе;
+ * - свет его не пускает: оно не заходит туда, где светло, и отступает, если ты стоишь на свету;
+ * - если долго смотреть прямо на него издалека, оно исчезает;
+ * - если оно дошло до тебя со спины, будет плохо, но не смертельно.
  */
 final class Figure {
 
 	static final String TAG = "watcher_figure";
 
-	/** Темнее этого уровня света она может стоять. Факел даёт 14. */
+	/** Темнее этого уровня света оно может стоять. Факел даёт 14. */
 	private static final int MAX_BRIGHT = 7;
-	/** Если ТЫ стоишь на свету не темнее этого, она отступает. */
+	/** Если ты стоишь на свету не темнее этого, оно отступает. */
 	private static final int PLAYER_SAFE_BRIGHT = 10;
 
 	private Figure() {}
@@ -30,16 +29,13 @@ final class Figure {
 	// ====== Появление и исчезновение ======
 
 	static boolean spawn(ServerLevel level, ServerPlayer p, Dread.State s) {
-		boolean hunt = s.stage >= 3;
+		boolean hunt = Dread.stageOf(s) >= 3;
 		BlockPos spot = Util.findSpot(level, p, hunt ? 20 : 26, hunt ? 28 : 38, MAX_BRIGHT, 3, 2);
 		if (spot == null) {
 			return false;
 		}
-		UUID id = UUID.randomUUID();
 		Vec3 at = Vec3.atBottomCenterOf(spot);
-		Util.run(level, at, "summon enderman " + Util.n(at.x) + " " + Util.n(at.y) + " " + Util.n(at.z)
-				+ " {UUID:" + Util.uuidNbt(id) + ",NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,"
-				+ "Tags:[\"" + TAG + "\"]}");
+		UUID id = Actors.scarecrow(level, at, TAG, 1.45);
 		s.figure = id;
 		s.hunt = hunt;
 		s.born = Util.now;
@@ -56,7 +52,7 @@ final class Figure {
 		if (s.figure == null) {
 			return;
 		}
-		Util.run(level, Vec3.ZERO, "kill " + s.figure);
+		Actors.kill(level, s.figure);
 		s.figure = null;
 		s.nextFigure = Math.max(s.nextFigure, Util.now + cooldownTicks);
 	}
@@ -72,8 +68,20 @@ final class Figure {
 	}
 
 	private static void face(ServerLevel level, ServerPlayer p, UUID id, Vec3 at) {
-		Util.run(level, at, "tp " + id + " " + Util.n(at.x) + " " + Util.n(at.y) + " " + Util.n(at.z)
-				+ " facing entity " + p.getStringUUID() + " eyes");
+		Actors.tp(level, id, at, Actors.yawTo(at, p.position()));
+	}
+
+	/** Близость 0..1 для сердцебиения (0, если фигуры нет или далеко). */
+	static double proximity(ServerLevel level, ServerPlayer p, Dread.State s) {
+		if (s.figure == null) {
+			return 0;
+		}
+		Entity fig = level.getEntity(s.figure);
+		if (fig == null) {
+			return 0;
+		}
+		double d = fig.position().distanceTo(p.position());
+		return d >= 32 ? 0 : 1.0 - d / 32.0;
 	}
 
 	// ====== Каждые 5 тиков ======
@@ -87,28 +95,24 @@ final class Figure {
 				s.figure = null;
 				s.nextFigure = now + Util.rand(60, 120) * 20L;
 			}
-			if (s.stage >= 2 && now >= s.nextFigure) {
-				if (!spawn(level, p, s)) {
-					s.nextFigure = now + 20 * 20L;
-				}
+			if (now >= s.nextFigure && !spawn(level, p, s)) {
+				s.nextFigure = now + 20 * 20L;
 			}
 			return;
 		}
 
 		Vec3 fp = fig.position();
-		Vec3 pp = p.position();
-		double dist = fp.distanceTo(pp);
-		Vec3 chest = fp.add(0, 1.5, 0);
+		double dist = fp.distanceTo(p.position());
+		Vec3 chest = fp.add(0, 1.8, 0);
 		boolean los = p.hasLineOfSight(fig);
 		boolean observed = los && Util.isLooking(p, chest, 0.8);
 		boolean staring = los && Util.isLooking(p, chest, 0.975);
 
-		// Рассвет или свет выжигает её
+		// рассвет или свет выжигает его
 		if (Util.brightness(level, fig.blockPosition()) >= 12) {
 			vanish(level, fig, s, true);
 			return;
 		}
-
 		if (s.hunt) {
 			hunt(level, p, s, fig, dist, observed, staring);
 		} else {
@@ -127,7 +131,7 @@ final class Figure {
 			return;
 		}
 		if (!observed && dist > 15 && now - s.lastMove >= 100) {
-			if (stepToward(level, p, s, fig, 3.0)) {
+			if (stepToward(level, p, fig, 3.0)) {
 				s.lastMove = now;
 				return;
 			}
@@ -140,22 +144,11 @@ final class Figure {
 	private static void hunt(ServerLevel level, ServerPlayer p, Dread.State s, Entity fig, double dist,
 			boolean observed, boolean staring) {
 		long now = Util.now;
-		Vec3 pp = p.position();
 		int pb = Util.brightness(level, p.blockPosition());
-
-		// Сердце колотится быстрее, чем она ближе
-		if (dist < 32 && now >= s.nextBeat) {
-			double near = 1.0 - dist / 32.0;
-			Util.play(level, p, "entity.warden.heartbeat", "master", pp, 0.8 + near, 0.9 + near * 0.3);
-			s.nextBeat = now + (int) Math.max(14, Math.min(60, dist * 2));
-		}
-		// Мир темнеет
 		if (dist < 18 && now >= s.nextDark) {
-			Util.run(level, pp, "effect give " + p.getStringUUID() + " minecraft:darkness 6 0 true");
+			Util.runAs(p, "effect give @s minecraft:darkness 6 0 true");
 			s.nextDark = now + 60;
 		}
-
-		// На свету она не подходит, а потом сдаётся
 		boolean lit = pb >= PLAYER_SAFE_BRIGHT;
 		if (lit) {
 			s.safe += 5;
@@ -164,34 +157,28 @@ final class Figure {
 				return;
 			}
 			if (now % 20 == 0) {
-				retreat(level, p, s, fig, 2.0);
+				retreat(level, p, fig, 2.0);
 			}
 		} else {
 			s.safe = 0;
 		}
-
-		// Двигается только когда на неё не смотрят
 		if (!lit && now % 10 == 0) {
 			if (observed) {
 				s.stuck += 10;
-			} else if (stepToward(level, p, s, fig, 1.4)) {
+			} else if (stepToward(level, p, fig, 1.4)) {
 				s.stuck = 0;
 				s.lastMove = now;
 			} else {
 				s.stuck += 10;
 			}
 		}
-
-		// Выдержать взгляд издалека: она отступает совсем
 		s.stare = staring && dist > 10 ? s.stare + 5 : 0;
 		if (s.stare >= 60 || s.stuck >= 600) {
 			vanish(level, fig, s, false);
 			return;
 		}
-
-		// Дошла со спины
 		if (dist <= 3.2 && !observed) {
-			scare(level, p, s, fig);
+			caught(level, p, s, fig);
 			return;
 		}
 		face(level, p, fig.getUUID(), fig.position());
@@ -199,7 +186,7 @@ final class Figure {
 
 	// ====== Передвижение ======
 
-	private static boolean stepToward(ServerLevel level, ServerPlayer p, Dread.State s, Entity fig, double len) {
+	private static boolean stepToward(ServerLevel level, ServerPlayer p, Entity fig, double len) {
 		Vec3 fp = fig.position();
 		Vec3 pp = p.position();
 		double dx = pp.x - fp.x;
@@ -211,16 +198,15 @@ final class Figure {
 		return moveAlong(level, p, fig, dx / hl, dz / hl, len);
 	}
 
-	private static void retreat(ServerLevel level, ServerPlayer p, Dread.State s, Entity fig, double len) {
+	private static void retreat(ServerLevel level, ServerPlayer p, Entity fig, double len) {
 		Vec3 fp = fig.position();
 		Vec3 pp = p.position();
 		double dx = fp.x - pp.x;
 		double dz = fp.z - pp.z;
 		double hl = Math.hypot(dx, dz);
-		if (hl < 0.01) {
-			return;
+		if (hl >= 0.01) {
+			moveAlong(level, p, fig, dx / hl, dz / hl, len);
 		}
-		moveAlong(level, p, fig, dx / hl, dz / hl, len);
 	}
 
 	/** Шаг на len блоков в сторону (dx, dz), с обходом препятствий, только в тёмное место. */
@@ -251,30 +237,22 @@ final class Figure {
 		return false;
 	}
 
-	// ====== Она дошла ======
+	// ====== Оно дошло ======
 
-	private static void scare(ServerLevel level, ServerPlayer p, Dread.State s, Entity fig) {
-		Vec3 pp = p.position();
-		String who = p.getStringUUID();
+	private static void caught(ServerLevel level, ServerPlayer p, Dread.State s, Entity fig) {
 		vanish(level, fig, s, true);
 		s.nextFigure = Util.now + Util.rand(240, 420) * 20L;
-
-		Util.run(level, pp, "effect give " + who + " minecraft:blindness 3 0 true");
-		Util.run(level, pp, "effect give " + who + " minecraft:darkness 12 0 true");
-		Util.run(level, pp, "effect give " + who + " minecraft:slowness 4 2 true");
-		Util.play(level, p, "entity.enderman.scream", "master", pp, 1.6, 0.5);
-		Util.later(4, () -> Util.play(level, p, "entity.elder_guardian.curse", "master", p.position(), 1.5, 0.6));
-
-		// Больно, но не смертельно: оставляет хотя бы половину сердца
+		Util.runAs(p, "effect give @s minecraft:blindness 3 0 true");
+		Util.runAs(p, "effect give @s minecraft:darkness 12 0 true");
+		Util.runAs(p, "effect give @s minecraft:slowness 4 2 true");
+		Voice.fx(p, "roar", 1.0, 0.9);
 		float dmg = Math.min(6.0f, p.getHealth() - 1.0f);
 		if (dmg > 0) {
-			Util.run(level, pp, "damage " + who + " " + dmg + " minecraft:magic");
+			Util.runAs(p, "damage @s " + dmg + " minecraft:magic");
 		}
 		Util.later(60, () -> {
 			if (p.isAlive()) {
-				Util.run(level, p.position(), "title " + who
-						+ " actionbar {\"text\":\"Он был позади.\",\"color\":\"dark_red\"}");
-				Util.play(level, p, "entity.warden.heartbeat", "master", p.position(), 1.2, 0.8);
+				Util.bar(p, "§4Он был позади.");
 			}
 		});
 	}

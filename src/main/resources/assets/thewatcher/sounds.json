@@ -1,0 +1,467 @@
+{
+ "voice.s0_01": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s0_01"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s0_02": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s0_02"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s0_laugh": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s0_laugh"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s1_01": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s1_01"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s1_02": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s1_02"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s1_03": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s1_03"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s1_04": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s1_04"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s2_01": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s2_01"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s2_02": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s2_02"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s2_03": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s2_03"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s2_04": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s2_04"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s2_05": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s2_05"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s2_06": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s2_06"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s2_07": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s2_07"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s3_01": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s3_01"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s3_02": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s3_02"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s3_03": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s3_03"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s3_04": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s3_04"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s3_05": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s3_05"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s3_06": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s3_06"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s3_07": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s3_07"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s3_08": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s3_08"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s4_01": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s4_01"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s4_02": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s4_02"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s4_03": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s4_03"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s4_04": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s4_04"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s5_01": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s5_01"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s5_02": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s5_02"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s6_01": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s6_01"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s6_02": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s6_02"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.s6_03": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/s6_03"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.f_01": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/f_01"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.f_02": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/f_02"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.f_03": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/f_03"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.f_04": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/f_04"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.f_a": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/f_a"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.f_b": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/f_b"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.w_01": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/w_01"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.w_02": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/w_02"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.w_03": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/w_03"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.w_04": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/w_04"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.w_05": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/w_05"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.w_06": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/w_06"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.n_01": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/n_01"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.n_02": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/n_02"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.n_03": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/n_03"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "voice.no_die": {
+  "sounds": [
+   {
+    "name": "thewatcher:voice/no_die"
+   }
+  ],
+  "subtitle": "thewatcher.voice"
+ },
+ "fx.breath": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/breath"
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "fx.cough": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/cough"
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "fx.hum": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/hum"
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "fx.phone": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/phone"
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "fx.rasp": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/rasp"
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "fx.roar": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/roar"
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "fx.scream_face": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/scream_face"
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "fx.scream_loxbster": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/scream_loxbster"
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "fx.scream_madjkl": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/scream_madjkl"
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "fx.scream_shipovnik": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/scream_shipovnik"
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "fx.ending_thanks": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/ending_thanks",
+    "stream": true
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ }
+}

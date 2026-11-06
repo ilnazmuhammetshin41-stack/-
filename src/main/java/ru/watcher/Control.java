@@ -1,0 +1,278 @@
+package ru.watcher;
+
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ThreadLocalRandom;
+
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Все команды мода. Одни и те же слова работают и в игре (/watcher слово ...), и из чата Twitch (!слово ...),
+ * но из Twitch только от одного ника (по умолчанию ilnazj).
+ */
+final class Control {
+
+	static final String HELP = String.join("\n",
+			"§6/watcher §fкоманда [параметры]  (в чате Twitch то же самое с «!»)",
+			"§escene §f0..6 | all | final   сцены по отдельности, все подряд, бой с Пугалом",
+			"§escare §fphone | face | figure | turn | random   скримеры (turn: «не оборачивайся»)",
+			"§ewhisper §f[1..6 | ruslan | all]   шёпоты; ruslan: реплики с именем; all: послушать все",
+			"§ecave §fbuild | tp | start | pressure <минут> | status   пещера",
+			"§eeye §f1..3   разбить Глаз (запустит его сцену)   §eboss   §eending   §edie   §ereset",
+			"§evoice §fID   §efx §fимя   §eevent §f[имя]   §efigure   §estage §f0..3   §eheart §f0..1   §efield   §estatus   §eoff/on");
+
+	private Control() {}
+
+	private static String find(String id) {
+		for (String key : Lines.ALL.keySet()) {
+			if (key.equalsIgnoreCase(id)) {
+				return key;
+			}
+		}
+		return null;
+	}
+
+	/** Выполнить команду. Возвращает ответ игроку (из Twitch ответ не показывается). */
+	static String execute(MinecraftServer server, ServerPlayer p, String body) {
+		String[] parts = body.trim().split("\\s+");
+		String cmd = parts[0].toLowerCase(Locale.ROOT);
+		String a1 = parts.length > 1 ? parts[1].toLowerCase(Locale.ROOT) : "";
+		String a2 = parts.length > 2 ? parts[2].toLowerCase(Locale.ROOT) : "";
+		ServerLevel level = (ServerLevel) p.level();
+
+		switch (cmd) {
+			case "", "help" -> {
+				return HELP;
+			}
+			case "status" -> {
+				return Quest.status() + ", стадия страха " + Dread.stageOf(Dread.state(p));
+			}
+			case "stage" -> {
+				int n = parseInt(a1, -1);
+				if (n < 0 || n > 3) {
+					return "stage 0..3";
+				}
+				Dread.forceStage(p, n);
+				return "Стадия страха: " + n;
+			}
+			case "event" -> {
+				if (a1.isEmpty()) {
+					Ambient.fire(p, 3);
+					return "Случайное событие";
+				}
+				return Ambient.byName(p, a1) ? "Событие " + a1 : "Нет такого. Есть: " + Ambient.NAMES;
+			}
+			case "figure" -> {
+				return Dread.forceFigure(p) ? "Пугало где-то там." : "Не нашлось тёмного места. Встань в темноте или в пещере.";
+			}
+			case "scare" -> {
+				switch (a1) {
+					case "phone" -> Scare.phone(p);
+					case "face" -> Scare.face(p);
+					case "figure" -> Scare.figure(p);
+					case "turn" -> Scare.dontTurn(p);
+					case "", "random" -> Scare.random(p);
+					default -> {
+						return "scare phone | face | figure | turn | random";
+					}
+				}
+				return "Скример";
+			}
+			case "turn" -> {
+				Scare.dontTurn(p);
+				return "Не оборачивайся";
+			}
+			case "whisper" -> {
+				return whisper(p, a1);
+			}
+			case "voice" -> {
+				String key = find(a1);
+				if (key == null) {
+					return "Нет такой реплики. Пример: voice S3_01";
+				}
+				Voice.say(p, key);
+				return key;
+			}
+			case "fx" -> {
+				if (!Lines.FX.containsKey(a1)) {
+					return "Есть: " + String.join(" ", Lines.FX.keySet());
+				}
+				Voice.fx(p, a1, 1.0, 1.0);
+				return a1;
+			}
+			case "heart" -> {
+				double v = parseDouble(a1, 0.8);
+				Heart.force(Math.max(0, Math.min(1, v)), parseInt(a2, 20));
+				return "Сердцебиение " + v;
+			}
+			case "scene", "scenes" -> {
+				String id = cmd.equals("scenes") ? "all" : a1;
+				if (id.equals("all")) {
+					Scenes.playAll(p, 0);
+					return "Все сцены подряд";
+				}
+				if (id.equals("final")) {
+					Boss.begin(p);
+					return "Бой с Пугалом";
+				}
+				if (!Scenes.exists(id)) {
+					return "scene 0..6 | all | final";
+				}
+				return Scenes.play(p, id, true, null) ? "Сцена " + id : "Сейчас уже идёт другая сцена";
+			}
+			case "cave" -> {
+				return cave(p, level, a1, a2);
+			}
+			case "eye" -> {
+				int n = parseInt(a1, 0);
+				if (n < 1 || n > 3) {
+					return "eye 1..3";
+				}
+				int idx = n - 1;
+				Vec3 at = Quest.caveBuilt ? new Vec3(Quest.eyeX[idx] + 0.5, Quest.eyeY[idx] + 2, Quest.eyeZ[idx] + 0.5) : p.position();
+				Cave.destroy(p, idx, level, at);
+				return "Глаз " + n + " разбит";
+			}
+			case "boss" -> {
+				Boss.begin(p);
+				return "Бой с Пугалом";
+			}
+			case "ending" -> {
+				Quest.phase = 4;
+				Boss.finale(p);
+				return "Финал";
+			}
+			case "die" -> {
+				Quest.onNearDeath(p);
+				return "Полсердца, но живой";
+			}
+			case "phase" -> {
+				int n = parseInt(a1, -2);
+				if (n < 0 || n > 4) {
+					return "phase 0..4";
+				}
+				Quest.phase = n;
+				Quest.save(server);
+				return "Фаза " + n;
+			}
+			case "field" -> {
+				Field.ensure(level, () -> Util.bar(p, "Поле готово"));
+				return "Строю поле";
+			}
+			case "reset" -> {
+				Quest.resetGame(server);
+				Dread.reset();
+				Boss.reset();
+				return "Игра начнётся заново (пролог, потом всё остальное)";
+			}
+			case "off" -> {
+				Dread.disable(p);
+				return "Страх выключен";
+			}
+			case "on" -> {
+				Dread.forceStage(p, Dread.stageOf(Dread.state(p)));
+				return "Страх включён";
+			}
+			default -> {
+				return "Не знаю «" + cmd + "». /watcher help";
+			}
+		}
+	}
+
+	private static String whisper(ServerPlayer p, String a) {
+		List<String> all = List.of("W_01", "W_02", "W_03", "W_04", "W_05", "W_06", "N_01", "N_02", "N_03");
+		if (a.equals("all")) {
+			int t = 0;
+			for (String id : all) {
+				final String fid = id;
+				Util.later(t, () -> Voice.say(p, fid));
+				t += Lines.get(id).ticks() + 30;
+			}
+			return "Все шёпоты по очереди";
+		}
+		if (a.equals("ruslan") || a.equals("руслан")) {
+			Voice.say(p, "N_0" + (1 + ThreadLocalRandom.current().nextInt(3)));
+			return "Шёпот с именем";
+		}
+		int n = parseInt(a, 0);
+		if (n >= 1 && n <= 6) {
+			Voice.say(p, "W_0" + n);
+			return "Шёпот " + n;
+		}
+		Voice.say(p, "W_0" + (1 + ThreadLocalRandom.current().nextInt(5)));
+		return "Шёпот";
+	}
+
+	private static String cave(ServerPlayer p, ServerLevel level, String a1, String a2) {
+		switch (a1) {
+			case "build" -> {
+				Vec3 look = p.getLookAngle();
+				double len = Math.max(0.01, Math.hypot(look.x, look.z));
+				Quest.exX = (int) Math.floor(p.getX() + look.x / len * 25);
+				Quest.exZ = (int) Math.floor(p.getZ() + look.z / len * 25);
+				Quest.exSet = true;
+				Quest.caveBuilt = false;
+				Cave.build(level);
+				return "Строю пещеру впереди (на 25 блоков), это займёт несколько секунд";
+			}
+			case "tp" -> {
+				if (!Quest.caveBuilt) {
+					return "Пещера ещё не построена (cave build)";
+				}
+				Util.runAs(p, "tp @s " + Util.n(Quest.exX + 0.5) + " " + (Quest.caveSurface + 1) + " " + Util.n(Quest.exZ + 0.5));
+				return "Ты у входа в Нору";
+			}
+			case "start" -> {
+				Quest.phase = 2;
+				return "Фаза: пещера (сцена у входа пропущена)";
+			}
+			case "pressure" -> {
+				Quest.phase = 2;
+				Quest.caveTicks = (long) (parseDouble(a2, 10) * 1200);
+				return "Давление как на " + (Quest.caveTicks / 1200) + "-й минуте (нужно быть внутри пещеры)";
+			}
+			case "status", "" -> {
+				return Quest.status();
+			}
+			default -> {
+				return "cave build | tp | start | pressure <минут> | status";
+			}
+		}
+	}
+
+	private static int parseInt(String s, int def) {
+		try {
+			return Integer.parseInt(s.trim());
+		} catch (NumberFormatException e) {
+			return def;
+		}
+	}
+
+	private static double parseDouble(String s, double def) {
+		try {
+			return Double.parseDouble(s.trim().replace(',', '.'));
+		} catch (NumberFormatException e) {
+			return def;
+		}
+	}
+
+	/** Сообщение из Twitch (уже проверено: это ник владельца и текст начинается с «!»). Ответ не показывается. */
+	static void fromTwitch(MinecraftServer server, String text) {
+		List<ServerPlayer> players = server.getPlayerList().getPlayers();
+		if (players.isEmpty()) {
+			return;
+		}
+		String body = text.substring(1).trim();
+		if (body.isEmpty()) {
+			return;
+		}
+		try {
+			execute(server, players.get(0), body);
+		} catch (Exception e) {
+			Util.LOGGER.warn("[watcher] команда из чата «{}» не выполнилась: {}", body, e.toString());
+		}
+	}
+}

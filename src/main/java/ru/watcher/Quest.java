@@ -1,0 +1,311 @@
+package ru.watcher;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Properties;
+
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Сюжет и состояние игры (сохраняется в файле мира thewatcher.properties).
+ * 0 новая игра, 1 поиск входа в Нору, 2 пещера (три Глаза), 3 бой с Пугалом на поле, 4 финал пройден.
+ */
+final class Quest {
+
+	static int phase = 0;
+	/** Время игры в тиках (копится, пока игрок в Верхнем мире) и время в пещере. */
+	static long playTicks = 0;
+	static long caveTicks = 0;
+
+	static boolean exSet = false;
+	static boolean caveBuilt = false;
+	static boolean fieldBuilt = false;
+	static boolean flash1 = false;
+	static boolean flash2 = false;
+	static boolean scene3Done = false;
+	static int exX = 0;
+	static int exZ = 0;
+	static int caveY = 0;
+	static int caveSurface = 0;
+	static final int[] eyeX = new int[3];
+	static final int[] eyeY = new int[3];
+	static final int[] eyeZ = new int[3];
+	static final boolean[] eyeDone = new boolean[3];
+	static final int[] eyeHits = new int[3];
+
+	static boolean cutActive = false;
+	static double retX;
+	static double retY;
+	static double retZ;
+	static float retYaw;
+	static float retPitch;
+	static double bossHp = Boss.MAX_HP;
+
+	private static long lastNearDeath = -100000;
+
+	private Quest() {}
+
+	// ====== Сохранение ======
+
+	private static Path file(MinecraftServer server) {
+		return server.getWorldPath(LevelResource.ROOT).resolve("thewatcher.properties");
+	}
+
+	private static int i(Properties p, String k, int d) {
+		try {
+			return Integer.parseInt(p.getProperty(k, String.valueOf(d)).trim());
+		} catch (NumberFormatException e) {
+			return d;
+		}
+	}
+
+	private static long l(Properties p, String k, long d) {
+		try {
+			return Long.parseLong(p.getProperty(k, String.valueOf(d)).trim());
+		} catch (NumberFormatException e) {
+			return d;
+		}
+	}
+
+	private static double dd(Properties p, String k, double d) {
+		try {
+			return Double.parseDouble(p.getProperty(k, String.valueOf(d)).trim());
+		} catch (NumberFormatException e) {
+			return d;
+		}
+	}
+
+	private static boolean b(Properties p, String k) {
+		return Boolean.parseBoolean(p.getProperty(k, "false").trim());
+	}
+
+	static void load(MinecraftServer server) {
+		Properties p = new Properties();
+		Path f = file(server);
+		if (Files.exists(f)) {
+			try (Reader r = Files.newBufferedReader(f, StandardCharsets.UTF_8)) {
+				p.load(r);
+			} catch (IOException e) {
+				Util.LOGGER.warn("[watcher] не удалось прочитать сохранение: {}", e.toString());
+			}
+		}
+		phase = i(p, "phase", 0);
+		playTicks = l(p, "playTicks", 0);
+		caveTicks = l(p, "caveTicks", 0);
+		exSet = b(p, "exSet");
+		caveBuilt = b(p, "caveBuilt");
+		fieldBuilt = b(p, "fieldBuilt");
+		flash1 = b(p, "flash1");
+		flash2 = b(p, "flash2");
+		scene3Done = b(p, "scene3Done");
+		exX = i(p, "exX", 0);
+		exZ = i(p, "exZ", 0);
+		caveY = i(p, "caveY", 0);
+		caveSurface = i(p, "caveSurface", 0);
+		for (int k = 0; k < 3; k++) {
+			eyeX[k] = i(p, "eyeX" + k, 0);
+			eyeY[k] = i(p, "eyeY" + k, 0);
+			eyeZ[k] = i(p, "eyeZ" + k, 0);
+			eyeDone[k] = b(p, "eyeDone" + k);
+			eyeHits[k] = i(p, "eyeHits" + k, 0);
+		}
+		cutActive = b(p, "cutActive");
+		retX = dd(p, "retX", 0);
+		retY = dd(p, "retY", 0);
+		retZ = dd(p, "retZ", 0);
+		retYaw = (float) dd(p, "retYaw", 0);
+		retPitch = (float) dd(p, "retPitch", 0);
+		bossHp = dd(p, "bossHp", Boss.MAX_HP);
+	}
+
+	static void save(MinecraftServer server) {
+		Properties p = new Properties();
+		p.setProperty("phase", String.valueOf(phase));
+		p.setProperty("playTicks", String.valueOf(playTicks));
+		p.setProperty("caveTicks", String.valueOf(caveTicks));
+		p.setProperty("exSet", String.valueOf(exSet));
+		p.setProperty("caveBuilt", String.valueOf(caveBuilt));
+		p.setProperty("fieldBuilt", String.valueOf(fieldBuilt));
+		p.setProperty("flash1", String.valueOf(flash1));
+		p.setProperty("flash2", String.valueOf(flash2));
+		p.setProperty("scene3Done", String.valueOf(scene3Done));
+		p.setProperty("exX", String.valueOf(exX));
+		p.setProperty("exZ", String.valueOf(exZ));
+		p.setProperty("caveY", String.valueOf(caveY));
+		p.setProperty("caveSurface", String.valueOf(caveSurface));
+		for (int k = 0; k < 3; k++) {
+			p.setProperty("eyeX" + k, String.valueOf(eyeX[k]));
+			p.setProperty("eyeY" + k, String.valueOf(eyeY[k]));
+			p.setProperty("eyeZ" + k, String.valueOf(eyeZ[k]));
+			p.setProperty("eyeDone" + k, String.valueOf(eyeDone[k]));
+			p.setProperty("eyeHits" + k, String.valueOf(eyeHits[k]));
+		}
+		p.setProperty("cutActive", String.valueOf(cutActive));
+		p.setProperty("retX", String.valueOf(retX));
+		p.setProperty("retY", String.valueOf(retY));
+		p.setProperty("retZ", String.valueOf(retZ));
+		p.setProperty("retYaw", String.valueOf(retYaw));
+		p.setProperty("retPitch", String.valueOf(retPitch));
+		p.setProperty("bossHp", String.valueOf(bossHp));
+		try {
+			Path f = file(server);
+			Files.createDirectories(f.getParent());
+			try (Writer w = Files.newBufferedWriter(f, StandardCharsets.UTF_8)) {
+				p.store(w, "The Watcher: состояние игры");
+			}
+		} catch (IOException e) {
+			Util.LOGGER.warn("[watcher] не удалось сохранить: {}", e.toString());
+		}
+	}
+
+	/** Начать всё заново (структуры в мире остаются, поле и пещера используются снова). */
+	static void resetGame(MinecraftServer server) {
+		phase = 0;
+		playTicks = 0;
+		caveTicks = 0;
+		exSet = false;
+		flash1 = false;
+		flash2 = false;
+		scene3Done = false;
+		for (int k = 0; k < 3; k++) {
+			eyeDone[k] = false;
+			eyeHits[k] = 0;
+		}
+		caveBuilt = false;
+		cutActive = false;
+		bossHp = Boss.MAX_HP;
+		save(server);
+	}
+
+	// ====== Смерть ======
+
+	/** До боя с Пугалом умереть нельзя (остаётся полсердца). */
+	static boolean deathProtected(ServerPlayer p) {
+		return phase < 3;
+	}
+
+	/** Игрок «умер бы»: голос Пугала. */
+	static void onNearDeath(ServerPlayer p) {
+		Util.runAs(p, "effect give @s minecraft:darkness 6 0 true");
+		Util.playHead(p, "minecraft:entity.warden.heartbeat", "master", 1.6, 0.8);
+		if (Util.now - lastNearDeath > 20 * 25) {
+			lastNearDeath = Util.now;
+			Voice.say(p, "NO_DIE");
+		}
+	}
+
+	// ====== Вход в пещеру ======
+
+	static void pickEntrance(ServerPlayer p) {
+		double a = Util.randD(0, Math.PI * 2);
+		exX = (int) Math.floor(p.getX() + Math.cos(a) * 220);
+		exZ = (int) Math.floor(p.getZ() + Math.sin(a) * 220);
+		exSet = true;
+		caveBuilt = false;
+		save(((ServerLevel) p.level()).getServer());
+	}
+
+	// ====== Главный цикл сюжета (раз в 5 тиков для игрока) ======
+
+	static void tick(MinecraftServer server, ServerPlayer p, ServerLevel level) {
+		if (Cut.active(p)) {
+			return;
+		}
+		if (phase == 0) {
+			if (Scenes.play(p, "0", false, () -> {
+				phase = 1;
+				if (!exSet) {
+					pickEntrance(p);
+				}
+				save(server);
+			})) {
+				phase = -1;           // пролог идёт; после него станет 1
+			}
+			return;
+		}
+		if (phase == -1) {
+			phase = 0;                // пролог не стартовал: пробуем снова
+			return;
+		}
+		if (phase == 1 || phase == 2) {
+			playTicks += 5;
+			if (playTicks % 600 == 0) {
+				save(server);
+			}
+		}
+		if (phase == 1) {
+			if (!exSet) {
+				pickEntrance(p);
+			}
+			Cave.guidance(p, level);
+			Cave.maybeBuild(p, level);
+			if (!flash1 && playTicks >= 20L * 60 * 7 && !Cave.inCave(p)) {
+				flash1 = true;
+				Scenes.play(p, "1", true, () -> save(server));
+				return;
+			}
+			if (!flash2 && playTicks >= 20L * 60 * 14 && !Cave.inCave(p)) {
+				flash2 = true;
+				Scenes.play(p, "2", true, () -> save(server));
+				return;
+			}
+			if (caveBuilt && Cave.atShaft(p)) {
+				enterCave(p);
+			}
+		} else if (phase == 2) {
+			Cave.tick(p, level);
+		} else if (phase == 3) {
+			Boss.tick(p, level);
+		}
+	}
+
+	private static void enterCave(ServerPlayer p) {
+		if (!scene3Done) {
+			scene3Done = true;
+			Scenes.play(p, "3", true, () -> {
+				phase = 2;
+				save(((ServerLevel) p.level()).getServer());
+			});
+		} else {
+			phase = 2;
+		}
+	}
+
+	/** Игрок разбил Глаз номер idx (0..2): сцена-воспоминание; после третьего бой. */
+	static void eyeDestroyed(ServerPlayer p, int idx) {
+		if (idx < 0 || idx > 2) {
+			return;
+		}
+		eyeDone[idx] = true;
+		MinecraftServer server = ((ServerLevel) p.level()).getServer();
+		save(server);
+		boolean last = idx == 2;
+		boolean ok = Scenes.play(p, String.valueOf(4 + idx), !last, () -> {
+			if (last) {
+				Boss.begin(p);
+			}
+		});
+		if (!ok) {
+			Util.bar(p, "Сейчас идёт сцена");
+		}
+	}
+
+	static String status() {
+		return "фаза " + phase + ", время игры " + (playTicks / 1200) + " мин, в пещере " + (caveTicks / 1200) + " мин, "
+				+ "глаз закрыто " + ((eyeDone[0] ? 1 : 0) + (eyeDone[1] ? 1 : 0) + (eyeDone[2] ? 1 : 0))
+				+ ", вход " + (exSet ? exX + " " + exZ : "не выбран") + ", пещера " + (caveBuilt ? "построена" : "нет")
+				+ ", поле " + (fieldBuilt ? "построено" : "нет");
+	}
+
+	static Vec3 entrance(ServerPlayer p) {
+		return new Vec3(exX + 0.5, p.getY(), exZ + 0.5);
+	}
+}
