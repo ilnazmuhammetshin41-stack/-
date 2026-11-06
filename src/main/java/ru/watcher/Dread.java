@@ -17,9 +17,9 @@ import net.minecraft.world.phys.Vec3;
  */
 final class Dread {
 
-	static final long STAGE1_TICKS = 20L * 90;
-	static final long STAGE2_TICKS = 20L * 60 * 6;
-	static final long STAGE3_TICKS = 20L * 60 * 14;
+	static final long STAGE1_TICKS = 20L * 45;
+	static final long STAGE2_TICKS = 20L * 60 * 3;
+	static final long STAGE3_TICKS = 20L * 60 * 6;
 
 	private static final Map<UUID, State> STATES = new HashMap<>();
 
@@ -31,9 +31,9 @@ final class Dread {
 		boolean wasAlive = true;
 		boolean recovered = false;
 		int forced = -1;
-		long nextAmbient = Util.now + 20L * 40;
+		long nextAmbient = Util.now + 20L * 25;
 		long nextKnock = 0;
-		long nextFigure = Util.now + 20L * 90;
+		long nextFigure = Util.now + 20L * 45;
 		long nextDark = 0;
 		UUID figure;
 		boolean hunt;
@@ -64,7 +64,7 @@ final class Dread {
 		int lo = stage >= 3 ? 18 : stage == 2 ? 30 : 50;
 		int hi = stage >= 3 ? 50 : stage == 2 ? 80 : 120;
 		double f = 1.0 - 0.85 * pressure;
-		return Math.max(60L, (long) (20 * Util.rand(lo, hi) * f));
+		return Math.max(50L, (long) (20 * Util.rand(lo, hi) * f * 0.65));
 	}
 
 	// ====== Команды для проверки ======

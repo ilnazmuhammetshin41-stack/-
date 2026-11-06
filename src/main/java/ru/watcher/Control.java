@@ -17,13 +17,13 @@ final class Control {
 
 	static final String HELP = String.join("\n",
 			"§6Команды пишутся прямо со слэша: /scene 3, /whisper all, /scare phone ...  (или /watcher команда, /wt команда, или !команда в чате; из Twitch то же с «!»)",
-			"§escene §f0..6 | all | final   сцены по отдельности, все подряд, бой с Пугалом",
+			"§escene §f0..6 | all | final   сцены по отдельности; all = все подряд без боя, в конце победа и титры; final = настоящий бой",
 			"§escare §fphone | face | figure | turn | random   скримеры (turn: «не оборачивайся»)",
 			"§ewhisper §f[1..6 | ruslan | all]   шёпоты; ruslan: реплики с именем; all: послушать все",
 			"§ecave §fbuild | tp | start | pressure <минут> | status   пещера",
 			"§eeye §f1..3   разбить Глаз (запустит его сцену)   §eboss   §eending   §edie   §ereset",
 			"§ecoords §f[eyes]   координаты входа в Нору (и залов с Глазами)   §evoice §fID | all   §efx §fимя | all   §eevent §f[имя | all]   §efigure   §estage §f0..3   §eheart §f0..1   §efield   §estatus   §eoff/on",
-			"§eall §f= всё подряд: сцены, шёпоты, события, скримеры, звуки (с титрами)");
+			"§eall §f= всё подряд: сцены, шёпоты, события, скримеры, звуки (с титрами); боя нет, в конце победа и титры");
 
 	private Control() {}
 
@@ -130,8 +130,8 @@ final class Control {
 			case "scene", "scenes" -> {
 				String id = cmd.equals("scenes") ? "all" : a1;
 				if (id.equals("all")) {
-					Scenes.playAll(p, 0);
-					return "Все сцены подряд";
+					Scenes.playAll(p, 0, () -> Boss.endingSpeech(p, true));
+					return "Все сцены подряд, без боя; в конце сразу победа и титры";
 				}
 				if (id.equals("final")) {
 					Boss.begin(p);
@@ -282,11 +282,14 @@ final class Control {
 				int t2 = eventAll(p) + 60;
 				Util.later(t2, () -> {
 					int t3 = scareAll(p) + 60;
-					Util.later(t3, () -> fxAll(p));
+					Util.later(t3, () -> {
+						int t4 = fxAll(p) + 60;
+						Util.later(t4, () -> Boss.endingSpeech(p, true));
+					});
 				});
 			});
 		});
-		return "Всё подряд: сцены, потом шёпоты, события, скримеры и звуки";
+		return "Всё подряд: сцены, шёпоты, события, скримеры, звуки; в конце сразу победа и титры (без боя)";
 	}
 
 	private static String whisper(ServerPlayer p, String a) {

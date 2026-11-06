@@ -78,13 +78,18 @@ final class Cut {
 				if (c.ended) {
 					return;
 				}
-				c.placeCamera();
-				Util.runAs(p, "effect clear @s minecraft:blindness");
-				if (!day) {
-					Util.runAs(p, "effect give @s minecraft:night_vision 900 0 true");
-				}
-				c.lockLoop();
-				script.run(c);
+				Field.props(c.level, true, () -> {
+					if (c.ended) {
+						return;
+					}
+					c.placeCamera();
+					Util.runAs(p, "effect clear @s minecraft:blindness");
+					if (!day) {
+						Util.runAs(p, "effect give @s minecraft:night_vision 900 0 true");
+					}
+					c.lockLoop();
+					script.run(c);
+				});
 			});
 		} else {
 			script.run(c);

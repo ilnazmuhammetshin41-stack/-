@@ -10,9 +10,9 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * Пугало-преследователь (хаск в тыкве и соломе, без ИИ и звуков). Правила:
- * - пока на него смотришь, оно неподвижно, отвернулся, оно становится ближе;
+ * - пока на него смотришь, оно замирает и не двигается, отвернулся, оно идёт за тобой (на поверхности и в пещере);
+ * - от взгляда оно не исчезает и не умирает;
  * - свет его не пускает: оно не заходит туда, где светло, и отступает, если ты стоишь на свету;
- * - если долго смотреть прямо на него издалека, оно исчезает;
  * - если оно дошло до тебя со спины, будет плохо, но не смертельно.
  */
 final class Figure {
@@ -30,11 +30,19 @@ final class Figure {
 
 	static boolean spawn(ServerLevel level, ServerPlayer p, Dread.State s) {
 		boolean hunt = Dread.stageOf(s) >= 3;
-		BlockPos spot = Util.findSpot(level, p, hunt ? 20 : 26, hunt ? 28 : 38, MAX_BRIGHT, 3, 2);
-		if (spot == null) {
-			return false;
+		Vec3 at;
+		if (Cave.inCave(p)) {
+			at = Cave.spotOnPath(level, p, 12, 30);
+			if (at == null) {
+				return false;
+			}
+		} else {
+			BlockPos spot = Util.findSpot(level, p, hunt ? 20 : 26, hunt ? 28 : 38, MAX_BRIGHT, 3, 2);
+			if (spot == null) {
+				return false;
+			}
+			at = Vec3.atBottomCenterOf(spot);
 		}
-		Vec3 at = Vec3.atBottomCenterOf(spot);
 		UUID id = Actors.scarecrow(level, at, TAG, 1.45);
 		s.figure = id;
 		s.hunt = hunt;
@@ -81,7 +89,7 @@ final class Figure {
 			return 0;
 		}
 		double d = fig.position().distanceTo(p.position());
-		return d >= 32 ? 0 : 1.0 - d / 32.0;
+		return d >= 40 ? 0 : 1.0 - d / 40.0;
 	}
 
 	// ====== Каждые 5 тиков ======
@@ -106,51 +114,27 @@ final class Figure {
 		Vec3 chest = fp.add(0, 1.8, 0);
 		boolean los = p.hasLineOfSight(fig);
 		boolean observed = los && Util.isLooking(p, chest, 0.8);
-		boolean staring = los && Util.isLooking(p, chest, 0.975);
 
 		// рассвет или свет выжигает его
 		if (Util.brightness(level, fig.blockPosition()) >= 12) {
 			vanish(level, fig, s, true);
 			return;
 		}
-		if (s.hunt) {
-			hunt(level, p, s, fig, dist, observed, staring);
-		} else {
-			lurk(level, p, s, fig, dist, observed, staring);
-		}
+		follow(level, p, s, fig, dist, observed);
 	}
 
-	// ====== Стадия 2: стоит вдали и изредка становится ближе ======
+	// ====== Погоня: смотришь, оно замирает; отвернулся, идёт за тобой ======
 
-	private static void lurk(ServerLevel level, ServerPlayer p, Dread.State s, Entity fig, double dist,
-			boolean observed, boolean staring) {
+	private static void follow(ServerLevel level, ServerPlayer p, Dread.State s, Entity fig, double dist, boolean observed) {
 		long now = Util.now;
-		s.stare = staring ? s.stare + 5 : 0;
-		if (s.stare >= 40 || dist < 10 || now - s.born > 20 * 100) {
-			vanish(level, fig, s, false);
-			return;
-		}
-		if (!observed && dist > 15 && now - s.lastMove >= 100) {
-			if (stepToward(level, p, fig, 3.0)) {
-				s.lastMove = now;
-				return;
-			}
-		}
-		face(level, p, fig.getUUID(), fig.position());
-	}
-
-	// ====== Стадия 3: охота ======
-
-	private static void hunt(ServerLevel level, ServerPlayer p, Dread.State s, Entity fig, double dist,
-			boolean observed, boolean staring) {
-		long now = Util.now;
-		int pb = Util.brightness(level, p.blockPosition());
-		if (dist < 18 && now >= s.nextDark) {
+		boolean hunt = s.hunt;
+		if (hunt && dist < 18 && now >= s.nextDark) {
 			Util.runAs(p, "effect give @s minecraft:darkness 6 0 true");
 			s.nextDark = now + 60;
 		}
-		boolean lit = pb >= PLAYER_SAFE_BRIGHT;
-		if (lit) {
+		boolean lit = Util.brightness(level, p.blockPosition()) >= PLAYER_SAFE_BRIGHT;
+		boolean inCave = Cave.inCave(p);
+		if (lit && !inCave) {                           // на свету оно отступает, а если стоять долго, исчезает
 			s.safe += 5;
 			if (s.safe >= 200) {
 				vanish(level, fig, s, true);
@@ -162,18 +146,18 @@ final class Figure {
 		} else {
 			s.safe = 0;
 		}
-		if (!lit && now % 10 == 0) {
+		if ((!lit || inCave) && now % 10 == 0) {
+			double step = hunt ? 1.4 : 1.0;
 			if (observed) {
-				s.stuck += 10;
-			} else if (stepToward(level, p, fig, 1.4)) {
+				// смотришь на него: оно застыло (не двигается и не исчезает)
+			} else if (inCave ? caveStep(level, p, fig, step) : stepToward(level, p, fig, step)) {
 				s.stuck = 0;
 				s.lastMove = now;
 			} else {
 				s.stuck += 10;
 			}
 		}
-		s.stare = staring && dist > 10 ? s.stare + 5 : 0;
-		if (s.stare >= 60 || s.stuck >= 600) {
+		if (s.stuck >= 600) {                           // оно застряло и не может подойти: уйдёт и появится в другом месте
 			vanish(level, fig, s, false);
 			return;
 		}
@@ -181,7 +165,37 @@ final class Figure {
 			caught(level, p, s, fig);
 			return;
 		}
-		face(level, p, fig.getUUID(), fig.position());
+		if (!observed) {
+			face(level, p, fig.getUUID(), fig.position());
+		}
+	}
+
+	/** В пещере: шаг по ходам лабиринта в сторону игрока (по ломаной линии коридоров), в залах напрямую. */
+	private static boolean caveStep(ServerLevel level, ServerPlayer p, Entity fig, double len) {
+		java.util.List<Vec3> line = Cave.polyline();
+		if (line.isEmpty()) {
+			return false;
+		}
+		int fi = Cave.nearestIndex(fig.position());
+		int pi = Cave.nearestIndex(p.position());
+		Vec3 to;
+		if (Math.abs(fi - pi) <= 2) {
+			Vec3 d = p.position().subtract(fig.position());
+			double hl = Math.hypot(d.x, d.z);
+			if (hl < 2.5) {
+				return false;
+			}
+			to = fig.position().add(d.x / hl * len, 0, d.z / hl * len);
+			if (!Util.standable(level, BlockPos.containing(to.x, to.y, to.z), 3)) {
+				return false;
+			}
+		} else {
+			int ni = fi + (int) Math.round(Math.signum(pi - fi) * Math.max(1, len));
+			ni = Math.max(0, Math.min(line.size() - 1, ni));
+			to = line.get(ni);
+		}
+		Actors.tp(level, fig.getUUID(), to, Actors.yawTo(to, p.position()));
+		return true;
 	}
 
 	// ====== Передвижение ======

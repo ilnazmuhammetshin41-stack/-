@@ -48,11 +48,10 @@ final class Boss {
 		Quest.bossHp = MAX_HP;
 		Quest.save(level.getServer());
 		reset();
-		Field.ensure(level, () -> {
+		Field.ensure(level, () -> Field.props(level, false, () -> {       // руки Пугала и опора камеры в бою не нужны
 			Vec3 s = spawnSpot();
 			World.setDay(level, false);
-			Util.runAs(p, "tp @s " + Util.n(s.x) + " " + Util.n(s.y) + " " + Util.n(s.z) + " 180 0");
-			Util.runAs(p, "spawnpoint @s " + (int) Math.floor(s.x) + " " + (int) s.y + " " + (int) Math.floor(s.z));
+			placePlayer(p);
 			Util.runAs(p, "effect give @s minecraft:night_vision 1200 0 true");
 			introRunning = true;
 			int t = 40;
@@ -63,7 +62,14 @@ final class Boss {
 				introRunning = false;
 				spawn(p, level, Quest.bossHp);
 			});
-		});
+		}));
+	}
+
+	/** Игрок на старт поля лицом к боссу; здесь же точка возрождения (после смерти он возвращается сюда). */
+	private static void placePlayer(ServerPlayer p) {
+		Vec3 s = spawnSpot();
+		Util.runAs(p, "tp @s " + Util.n(s.x) + " " + Util.n(s.y) + " " + Util.n(s.z) + " 180 0");
+		Util.runAs(p, "spawnpoint @s " + (int) Math.floor(s.x) + " " + (int) s.y + " " + (int) Math.floor(s.z));
 	}
 
 	static void spawn(ServerPlayer p, ServerLevel level, double hp) {
@@ -88,6 +94,13 @@ final class Boss {
 		if (!p.isAlive()) {
 			playerDown(level);
 			return;
+		}
+		// после смерти игрок должен возродиться на поле; если нет, вернуть его туда и снова поставить точку возрождения
+		if (p.getY() < Field.WY - 15 || Math.abs(p.getX() - Field.CX) > Field.R + 8 || Math.abs(p.getZ() - Field.CZ) > Field.R + 8) {
+			placePlayer(p);
+		}
+		if (Util.now % 600 == 0) {
+			Util.runAs(p, "effect give @s minecraft:night_vision 1200 0 true");
 		}
 		if (!up) {
 			if (respawnAt == 0) {
@@ -120,6 +133,8 @@ final class Boss {
 		}
 		double hp = le.getHealth();
 		Quest.bossHp = hp;
+		double dist0 = p.position().distanceTo(b.position());
+		Heart.tick(p, dist0 >= 32 ? 0 : 1.0 - dist0 / 32.0, 0);
 		Util.run(level, b.position(), "bossbar set thewatcher:boss value " + (int) Math.max(1, hp));
 		if (b instanceof Mob m && m.getTarget() == null) {
 			m.setTarget(p);
@@ -171,7 +186,14 @@ final class Boss {
 		Util.playHead(p, "minecraft:block.beacon.deactivate", "master", 1.4, 0.8);
 		Quest.phase = 4;
 		Quest.save(level.getServer());
-		// предсмертные слова, благодарность, смех и проклятие
+		endingSpeech(p, false);
+	}
+
+	/**
+	 * Предсмертные слова, смех и проклятие, потом титры. demo=true (команды all и scenes): без боя, фаза и сохранение
+	 * не трогаются, а в конце игрока возвращает на место.
+	 */
+	static void endingSpeech(ServerPlayer p, boolean demo) {
 		int t = 50;
 		Util.later(t, () -> Voice.say(p, "F_03"));
 		t += Lines.get("F_03").ticks() + 20;
@@ -183,18 +205,25 @@ final class Boss {
 		t += Lines.get("S0_laugh").ticks() + 10;
 		Util.later(t, () -> Voice.say(p, "F_B"));
 		t += Lines.get("F_B").ticks() + 40;
-		Util.later(t, () -> finale(p));
+		Util.later(t, () -> finale(p, demo));
 	}
 
 	/** Игрок становится новым Пугалом: переносится на его место и остаётся стоять; титры на весь экран. */
 	static void finale(ServerPlayer p) {
-		Cut.start(p, true, false, false, c -> {
+		finale(p, false);
+	}
+
+	static void finale(ServerPlayer p, boolean demo) {
+		Cut.start(p, true, false, demo, c -> {
 			Util.runAs(p, "effect clear @s minecraft:night_vision");
 			c.at(30, () -> Util.title(p, "{text:\"ТЫ ПРОШЁЛ ИГРУ\",color:\"gold\",bold:true}", 10, 80, 20));
 			c.at(160, () -> Util.title(p, "{text:\"Спасибо, что смотрел\",color:\"white\",bold:true}", 10, 80, 20));
 			c.at(290, () -> Util.title(p, "{text:\"Теперь ты смотришь\",color:\"dark_red\",bold:true}", 10, 90, 20));
 			c.at(440, () -> Util.title(p, "{text:\"КОНЕЦ\",color:\"gold\",bold:true}", 20, 200, 40));
-			// игрок остаётся стоять на месте Пугала (сценка специально не завершается; /reset снимает её)
+			if (demo) {
+				c.end(700);        // проверочный показ: после титров игрок возвращается
+			}
+			// настоящий финал: игрок остаётся стоять на месте Пугала (сценка не завершается; /reset снимает её)
 		}, null);
 	}
 }

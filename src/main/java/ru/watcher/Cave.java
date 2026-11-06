@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * «Нора»: закрытый подземный лабиринт 101x101 под землёй, вход через шахту с лестницей.
- * Внутри три зала с Глазами. Чем дольше игрок в пещере, тем хуже (давление растёт с 3-й по 30-ю минуту).
+ * Внутри три зала с Глазами. Чем дольше игрок в пещере, тем хуже (давление растёт с 1-й по 10-ю минуту).
  */
 final class Cave {
 
@@ -64,6 +64,33 @@ final class Cave {
 		lastHum = Util.now;
 		// громкость 14 слышна за ~220 блоков; направление слышно по звуку
 		Util.play(p, "thewatcher:fx.hum", "master", new Vec3(Quest.exX + 0.5, p.getY(), Quest.exZ + 0.5), 14, 1.0);
+	}
+
+	private static boolean beamUp = false;
+
+	/** Светлый столб над входом в Нору (ориентир ночью). Пока сцена у входа не сыграна, держится; потом пропадает. */
+	static void beam(ServerLevel level, boolean on) {
+		if (!on) {
+			if (beamUp) {
+				Util.tryRun(level, new Vec3(Quest.exX, Quest.caveSurface, Quest.exZ), "kill @e[tag=watcher_beam]");
+			}
+			beamUp = false;
+			return;
+		}
+		if (beamUp || !Quest.caveBuilt || !Quest.exSet || !level.hasChunkAt(new BlockPos(Quest.exX, 64, Quest.exZ))) {
+			return;
+		}
+		beamUp = true;
+		Vec3 at = new Vec3(Quest.exX + 0.5, Quest.caveSurface, Quest.exZ + 0.5);
+		Util.tryRun(level, at, "kill @e[tag=watcher_beam]");          // остаток прошлой сессии
+		Util.run(level, at, "summon block_display " + Util.n(at.x - 0.4) + " " + Util.n(at.y + 1) + " " + Util.n(at.z - 0.4)
+				+ " {Tags:[\"watcher_beam\"],block_state:{Name:\"minecraft:white_stained_glass\"},view_range:6.0f,"
+				+ "brightness:{block:15,sky:15},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
+				+ "scale:[0.8f,160f,0.8f],translation:[0f,0f,0f]}}");
+	}
+
+	static void resetBeam() {
+		beamUp = false;
 	}
 
 	/** Текст с координатами входа (команда coords). */
@@ -205,7 +232,7 @@ final class Cave {
 
 	private static final String[] ORES = {"deepslate_coal_ore", "deepslate_coal_ore", "deepslate_coal_ore", "deepslate_iron_ore",
 			"deepslate_iron_ore", "deepslate_iron_ore", "deepslate_copper_ore", "deepslate_copper_ore", "deepslate_gold_ore",
-			"deepslate_redstone_ore", "deepslate_redstone_ore", "deepslate_lapis_ore", "deepslate_diamond_ore"};
+			"deepslate_redstone_ore", "deepslate_redstone_ore", "deepslate_lapis_ore", "deepslate_diamond_ore", "deepslate_diamond_ore", "deepslate_emerald_ore"};
 
 	private static void doBuild(ServerLevel l, int ex, int ez, int y0, int sy) {
 		Vec3 at = new Vec3(ex, sy, ez);
@@ -254,14 +281,22 @@ final class Cave {
 			int az = nodeZ(ez, a[1]);
 			int bx = nodeX(ex, b[0]);
 			int bz = nodeZ(ez, b[1]);
-			int count = rnd.nextDouble() < 0.5 ? 2 : 1;
+			int count = 6 + rnd.nextInt(4);                    // раньше в среднем 1.5 на проход, теперь около 7.5
 			for (int c = 0; c < count; c++) {
-				int along = 4 + rnd.nextInt(STEP - 7);
+				int along = 1 + rnd.nextInt(STEP - 2);
 				int side = rnd.nextBoolean() ? 2 : -2;
 				int ox = ax == bx ? ax + side : ax + Integer.signum(bx - ax) * along;
 				int oz = az == bz ? az + side : az + Integer.signum(bz - az) * along;
 				set(l, at, ox, y0 + 1 + rnd.nextInt(3), oz, "minecraft:" + ORES[rnd.nextInt(ORES.length)]);
 			}
+		}
+
+		// сундуки с добычей у стен коридоров
+		for (int k = 0; k < 8; k++) {
+			int[] n = path.get(3 + rnd.nextInt(path.size() - 6));
+			int cx = nodeX(ex, n[0]) + 2;
+			int cz = nodeZ(ez, n[1]) + 2 - 4 * rnd.nextInt(2);
+			set(l, at, cx, y0 + 1, cz, "minecraft:chest[facing=west]{LootTable:\"minecraft:chests/simple_dungeon\"}");
 		}
 
 		// 4) три зала с Глазами: на 17-м, 33-м и 49-м узле пути
@@ -294,11 +329,87 @@ final class Cave {
 		UUID vis = UUID.randomUUID();
 		Util.run(l, at, "summon item_display " + Util.n(nx + 0.5) + " " + Util.n(y + 2.6) + " " + Util.n(nz + 0.5)
 				+ " {UUID:" + Util.uuidNbt(vis) + ",Tags:[\"watcher_eye_vis\",\"watcher_eye_" + k + "\"],"
-				+ "item:{id:\"minecraft:ender_eye\",count:1},billboard:\"center\",Glowing:1b,glow_color_override:16711680,"
-				+ "brightness:{block:15,sky:15},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
+				+ "item:{id:\"minecraft:ender_eye\",count:1},billboard:\"center\","
+				+ "brightness:{block:9,sky:0},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
 				+ "scale:[1.8f,1.8f,1.8f],translation:[0f,0f,0f]}}");
 		Util.run(l, at, "summon interaction " + Util.n(nx + 0.5) + " " + Util.n(y + 1.0) + " " + Util.n(nz + 0.5)
 				+ " {Tags:[\"watcher_eye_hit\",\"watcher_eye_" + k + "\"],width:1.6f,height:2.2f}");
+	}
+
+	// ====== Путь по коридорам (для Пугала, которое ходит за игроком в пещере) ======
+
+	private static List<Vec3> poly = new ArrayList<>();
+	private static int polyEx = Integer.MIN_VALUE;
+	private static int polyEz = Integer.MIN_VALUE;
+
+	/** Ломаная вдоль ходов лабиринта, шаг около блока (центры блоков на уровне пола). */
+	static List<Vec3> polyline() {
+		if (!Quest.caveBuilt) {
+			return List.of();
+		}
+		if (poly.isEmpty() || polyEx != Quest.exX || polyEz != Quest.exZ) {
+			polyEx = Quest.exX;
+			polyEz = Quest.exZ;
+			List<Vec3> out = new ArrayList<>();
+			List<int[]> path = spiral();
+			double y = Quest.caveY + 1;
+			for (int i = 0; i + 1 < path.size(); i++) {
+				int ax = nodeX(polyEx, path.get(i)[0]);
+				int az = nodeZ(polyEz, path.get(i)[1]);
+				int bx = nodeX(polyEx, path.get(i + 1)[0]);
+				int bz = nodeZ(polyEz, path.get(i + 1)[1]);
+				for (int k = 0; k < STEP; k++) {
+					out.add(new Vec3(ax + Integer.signum(bx - ax) * k + 0.5, y, az + Integer.signum(bz - az) * k + 0.5));
+				}
+			}
+			int[] last = path.get(path.size() - 1);
+			out.add(new Vec3(nodeX(polyEx, last[0]) + 0.5, y, nodeZ(polyEz, last[1]) + 0.5));
+			poly = out;
+		}
+		return poly;
+	}
+
+	/** Номер точки ломаной, ближайшей к pos (по горизонтали). */
+	static int nearestIndex(Vec3 pos) {
+		List<Vec3> line = polyline();
+		int best = 0;
+		double bd = Double.MAX_VALUE;
+		for (int i = 0; i < line.size(); i++) {
+			double dx = line.get(i).x - pos.x;
+			double dz = line.get(i).z - pos.z;
+			double d = dx * dx + dz * dz;
+			if (d < bd) {
+				bd = d;
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	/** Место в коридоре в minD..maxD блоках от игрока, лучше вне поля зрения. null, если не нашлось. */
+	static Vec3 spotOnPath(ServerLevel level, ServerPlayer p, double minD, double maxD) {
+		List<Vec3> line = polyline();
+		if (line.isEmpty()) {
+			return null;
+		}
+		int pi = nearestIndex(p.position());
+		Vec3 fallback = null;
+		for (int k = 0; k < 60; k++) {
+			int i = Util.rand(0, line.size() - 1);
+			Vec3 at = line.get(i);
+			double d = Math.hypot(at.x - p.getX(), at.z - p.getZ());
+			if (d < minD || d > maxD || Math.abs(i - pi) < 8) {
+				continue;
+			}
+			if (!level.hasChunkAt(BlockPos.containing(at.x, at.y, at.z)) || !Util.standable(level, BlockPos.containing(at.x, at.y, at.z), 3)) {
+				continue;
+			}
+			if (!Util.isLooking(p, at.add(0, 1.5, 0), 0.3)) {
+				return at;
+			}
+			fallback = at;
+		}
+		return fallback;
 	}
 
 	// ====== Удары по Глазу ======
@@ -337,12 +448,12 @@ final class Cave {
 		Quest.eyeDestroyed(p, idx);
 	}
 
-	// ====== Давление: с 3-й по 30-ю минуту всё хуже ======
+	// ====== Давление: с 1-й по 10-ю минуту всё хуже ======
 
-	/** 0 до 3-й минуты в пещере, 1.0 на 30-й. */
+	/** 0 до 1-й минуты в пещере, 1.0 на 10-й. */
 	static double pressure(long caveTicks) {
 		double minutes = caveTicks / 1200.0;
-		return Math.max(0, Math.min(1, (minutes - 3.0) / 27.0));
+		return Math.max(0, Math.min(1, (minutes - 1.0) / 9.0));
 	}
 
 	static double pressureOf(ServerPlayer p) {
@@ -404,10 +515,10 @@ final class Cave {
 		}
 		// экранные страшилки (не чаще раза в ~3 минуты)
 		if (k > 0.3 && now >= nextScare) {
-			nextScare = now + 20L * Util.rand(150, 260);
+			nextScare = now + 20L * Util.rand(60, 120);
 			Scare.random(p);
 		}
-		// после 30-й минуты: слепота, тошнота, замедление
+		// после 10-й минуты: слепота, тошнота, замедление
 		if (k >= 1.0) {
 			if (now % 200 == 0) {
 				Util.runAs(p, "effect give @s minecraft:blindness 4 0 true");

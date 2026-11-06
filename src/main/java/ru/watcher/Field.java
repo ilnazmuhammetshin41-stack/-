@@ -183,11 +183,34 @@ final class Field {
 			set(l, hx + 3, WY, hz + 3, "minecraft:lantern");
 		}
 
-		// «руки» Пугала по краям поля зрения и невидимая опора под ногами
-		fill(l, CX - 5, WY + 3, CZ - 4, CX - 2, WY + 3, CZ - 4, "minecraft:oak_fence");
-		fill(l, CX + 2, WY + 3, CZ - 4, CX + 5, WY + 3, CZ - 4, "minecraft:oak_fence");
-		set(l, CX - 5, WY + 2, CZ - 4, "minecraft:hay_block");
-		set(l, CX + 5, WY + 2, CZ - 4, "minecraft:hay_block");
-		set(l, CX, WY + 1, CZ, "minecraft:barrier");
+		// «руки» Пугала и опора под ногами ставятся отдельно (props), только на время сценок
+	}
+	/**
+	 * Реквизит сценок: «руки» Пугала сразу перед глазами (по бокам, на 2 блока вперёд, чуть ниже глаз) и невидимая опора
+	 * под ногами камеры. В бою с боссом реквизит убирается. Заодно стираются руки старой версии (4 блока вперёд).
+	 */
+	static void props(ServerLevel l, boolean on, Runnable done) {
+		Vec3 v = new Vec3(CX, WY, CZ);
+		int x0 = CX - 7;
+		int x1 = CX + 7;
+		int z0 = CZ - 7;
+		int z1 = CZ + 7;
+		Util.run(l, v, "forceload add " + x0 + " " + z0 + " " + x1 + " " + z1);
+		List<BlockPos> pts = List.of(new BlockPos(x0, 100, z0), new BlockPos(x1, 100, z1), new BlockPos(CX, 100, CZ));
+		Util.whenLoaded(l, pts, 100, () -> {
+			// старые руки (z-4, y+3 и y+2) и новые места
+			Util.run(l, v, "fill " + (CX - 6) + " " + (WY + 2) + " " + (CZ - 5) + " " + (CX + 6) + " " + (WY + 3) + " " + (CZ - 1) + " minecraft:air");
+			Util.run(l, v, "setblock " + CX + " " + (WY + 1) + " " + CZ + " " + (on ? "minecraft:barrier" : "minecraft:air"));
+			if (on) {
+				Util.run(l, v, "fill " + (CX - 4) + " " + (WY + 2) + " " + (CZ - 2) + " " + (CX - 1) + " " + (WY + 2) + " " + (CZ - 2) + " minecraft:oak_fence");
+				Util.run(l, v, "fill " + (CX + 1) + " " + (WY + 2) + " " + (CZ - 2) + " " + (CX + 4) + " " + (WY + 2) + " " + (CZ - 2) + " minecraft:oak_fence");
+				Util.run(l, v, "setblock " + (CX - 5) + " " + (WY + 2) + " " + (CZ - 2) + " minecraft:hay_block");
+				Util.run(l, v, "setblock " + (CX + 5) + " " + (WY + 2) + " " + (CZ - 2) + " minecraft:hay_block");
+			}
+			Util.later(10, () -> Util.run(l, v, "forceload remove " + x0 + " " + z0 + " " + x1 + " " + z1));
+			if (done != null) {
+				done.run();
+			}
+		});
 	}
 }

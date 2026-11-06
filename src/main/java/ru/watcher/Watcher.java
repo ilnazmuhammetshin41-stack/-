@@ -55,6 +55,7 @@ public class Watcher implements ModInitializer {
 			}
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			Scare.restoreAll(server);
 			Quest.save(server);
 			cleanup(server);
 			stopTwitch();
@@ -64,6 +65,7 @@ public class Watcher implements ModInitializer {
 			Dread.reset();
 			Cut.reset();
 			Boss.reset();
+			Cave.resetBeam();
 			Builder.reset();
 			Field.reset();
 		});
@@ -99,6 +101,7 @@ public class Watcher implements ModInitializer {
 		Util.tryRun(l, at, "kill @e[tag=watcher_figure]");
 		Util.tryRun(l, at, "kill @e[tag=watcher_actor]");
 		Util.tryRun(l, at, "kill @e[tag=watcher_boss]");
+		Util.tryRun(l, at, "kill @e[tag=watcher_beam]");
 		Util.tryRun(l, at, "execute as @e[tag=watcher_froze] run data merge entity @s {NoAI:0b}");
 		Util.tryRun(l, at, "tag @e[tag=watcher_froze] remove watcher_froze");
 		Util.tryRun(l, at, "bossbar remove thewatcher:boss");

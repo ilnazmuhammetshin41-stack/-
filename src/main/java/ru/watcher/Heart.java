@@ -30,15 +30,20 @@ final class Heart {
 		if (override >= 0 && Util.now < overrideUntil) {
 			level = override;
 		}
-		if (level < 0.12 || Util.now < next) {
+		if (level < 0.08 || Util.now < next) {
 			return;
 		}
-		next = Util.now + (long) lerp(70, 9, level);
-		double vol = lerp(0.7, 2.6, level);
-		double pitch = lerp(0.85, 1.2, level);
+		// чем ближе опасность, тем чаще: далеко один удар раз в ~3 секунды, вплотную около 6 ударов в секунду
+		next = Util.now + (long) lerp(60, 4, Math.sqrt(level));
+		double vol = lerp(0.8, 3.0, level);
+		double pitch = lerp(0.8, 1.25, level);
 		Util.playHead(p, "minecraft:entity.warden.heartbeat", "master", vol, pitch);
+		if (level > 0.35) {                    // громче: тот же звук слоями (громкость выше 1.0 не нарастает)
+			Util.playHead(p, "minecraft:entity.warden.heartbeat", "master", vol, pitch * 0.9);
+		}
 		if (level > 0.7) {
-			Util.later(3, () -> Util.playHead(p, "minecraft:entity.warden.heartbeat", "master", vol, pitch * 0.95));
+			Util.playHead(p, "minecraft:entity.warden.heartbeat", "master", vol, pitch * 0.8);
+			Util.later(2, () -> Util.playHead(p, "minecraft:entity.warden.heartbeat", "master", vol, pitch * 0.95));
 		}
 	}
 }

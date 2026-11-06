@@ -273,12 +273,17 @@ final class Quest {
 				Field.ensure(level, null);
 			}
 			Cave.guidance(p, level);
-			if (!flash1 && playTicks >= 20L * 60 * 7 && !Cave.inCave(p)) {
+			// ночью видно хуже: свет над входом в Нору единственный ориентир, пока не дойдёшь до неё
+			if (playTicks % 100 == 0) {
+				Util.runAs(p, "effect give @s minecraft:darkness 12 0 true");
+			}
+			Cave.beam(level, !scene3Done);
+			if (!flash1 && playTicks >= 20L * 60 * 4 && !Cave.inCave(p)) {
 				flash1 = true;
 				Scenes.play(p, "1", true, () -> save(server));
 				return;
 			}
-			if (!flash2 && playTicks >= 20L * 60 * 14 && !Cave.inCave(p)) {
+			if (!flash2 && playTicks >= 20L * 60 * 8 && !Cave.inCave(p)) {
 				flash2 = true;
 				Scenes.play(p, "2", true, () -> save(server));
 				return;
@@ -294,6 +299,7 @@ final class Quest {
 	}
 
 	private static void enterCave(ServerPlayer p) {
+		Cave.beam((ServerLevel) p.level(), false);
 		if (!scene3Done) {
 			scene3Done = true;
 			Scenes.play(p, "3", true, () -> {
@@ -307,20 +313,27 @@ final class Quest {
 
 	/** Игрок разбил Глаз номер idx (0..2): сцена-воспоминание; после третьего бой. */
 	static void eyeDestroyed(ServerPlayer p, int idx) {
-		if (idx < 0 || idx > 2) {
+		if (idx < 0 || idx > 2 || eyeDone[idx]) {
 			return;
 		}
 		eyeDone[idx] = true;
 		MinecraftServer server = ((ServerLevel) p.level()).getServer();
 		save(server);
-		boolean last = idx == 2;
-		boolean ok = Scenes.play(p, String.valueOf(4 + idx), !last, () -> {
+		// сцена зависит от того, какой по счёту глаз закрыт, а не от зала: бой начинается только после третьего
+		int count = (eyeDone[0] ? 1 : 0) + (eyeDone[1] ? 1 : 0) + (eyeDone[2] ? 1 : 0);
+		boolean last = count >= 3;
+		boolean ok = Scenes.play(p, String.valueOf(3 + count), !last, () -> {
 			if (last) {
 				Boss.begin(p);
+			} else {
+				Util.bar(p, "§4Глаз закрыт. Осталось: " + (3 - count));
 			}
 		});
 		if (!ok) {
 			Util.bar(p, "Сейчас идёт сцена");
+			if (last) {
+				Boss.begin(p);
+			}
 		}
 	}
 

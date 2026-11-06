@@ -14,6 +14,8 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 
@@ -131,9 +133,8 @@ final class Selftest {
 		for (String fx : Lines.FX.keySet()) {
 			check("звук fx " + fx, exists("/assets/thewatcher/sounds/fx/" + fx + ".ogg") && sounds != null && sounds.contains("\"fx." + fx + "\""));
 		}
-		check("шрифт скримеров", exists("/assets/thewatcher/font/scare.json"));
-		check("картинка телефона", exists("/assets/thewatcher/textures/font/phone.png"));
-		check("картинка фото", exists("/assets/thewatcher/textures/font/face.png"));
+		check("картинка телефона", exists("/assets/thewatcher/textures/misc/phone.png"));
+		check("картинка фото", exists("/assets/thewatcher/textures/misc/face.png"));
 		check("язык", exists("/assets/thewatcher/lang/en_us.json") && exists("/assets/thewatcher/lang/ru_ru.json"));
 		check("ники ровно как заданы " + nicks, nicks.equals(Set.of("Пугало", "1lUUUNA", "shipovnik", "loxbster", "madjkl")));
 		check("реплика против смерти есть", Lines.get("NO_DIE") != null);
@@ -180,13 +181,27 @@ final class Selftest {
 	private static void afterField(ServerLevel level, FakePlayer fp) {
 		check("пшеница на поле", level.getBlockState(new BlockPos(Field.CX + 5, Field.WY, Field.CZ + 10)).is(Blocks.WHEAT));
 		check("пшеница у края", level.getBlockState(new BlockPos(Field.CX - 30, Field.WY, Field.CZ + 25)).is(Blocks.WHEAT));
-		check("барьер под ногами Пугала", level.getBlockState(new BlockPos(Field.CX, Field.WY + 1, Field.CZ)).is(Blocks.BARRIER));
 		check("дом деревни", level.getBlockState(new BlockPos(Field.CX - 27, Field.WY + 2, Field.CZ - 31)).is(Blocks.OAK_PLANKS));
 		check("лес справа", level.getBlockState(new BlockPos(Field.CX + 35, Field.WY + 5, Field.CZ)).is(Blocks.SPRUCE_LEAVES));
 		check("тропа в лес свободна", level.getBlockState(new BlockPos(Field.CX + 34, Field.WY, Field.CZ - 29)).isAir());
 		check("очередь построек пуста", !Builder.busy());
 		Util.LOGGER.info("SELFTEST: поле готово, ошибок команд пока {}", Util.failures);
 
+		// реквизит сценок: руки Пугала перед глазами и опора ставятся и убираются
+		Field.props(level, true, () -> {
+			check("барьер под ногами Пугала", level.getBlockState(new BlockPos(Field.CX, Field.WY + 1, Field.CZ)).is(Blocks.BARRIER));
+			check("руки Пугала рядом с глазами", level.getBlockState(new BlockPos(Field.CX - 2, Field.WY + 2, Field.CZ - 2)).is(Blocks.OAK_FENCE)
+					&& level.getBlockState(new BlockPos(Field.CX + 5, Field.WY + 2, Field.CZ - 2)).is(Blocks.HAY_BLOCK));
+			Field.props(level, false, () -> {
+				check("в бою реквизит убран", level.getBlockState(new BlockPos(Field.CX, Field.WY + 1, Field.CZ)).isAir()
+						&& level.getBlockState(new BlockPos(Field.CX - 2, Field.WY + 2, Field.CZ - 2)).isAir()
+						&& level.getBlockState(new BlockPos(Field.CX + 5, Field.WY + 2, Field.CZ - 2)).isAir());
+				startCave(level, fp);
+			});
+		});
+	}
+
+	private static void startCave(ServerLevel level, FakePlayer fp) {
 		// Шаг 2: пещера рядом с (0,0)
 		int ex = 300;
 		int ez = 300;
@@ -215,9 +230,17 @@ final class Selftest {
 		check("алтарь в зале", level.getBlockState(new BlockPos(Quest.eyeX[0], Quest.eyeY[0], Quest.eyeZ[0])).is(Blocks.CHISELED_DEEPSLATE));
 		check("в зале есть воздух", level.getBlockState(new BlockPos(Quest.eyeX[1] + 3, Quest.eyeY[1] + 1, Quest.eyeZ[1] + 3)).isAir());
 		check("Глаза появились", Util.tryRun(level, Vec3.ZERO, "execute if entity @e[tag=watcher_eye_hit,limit=1]"));
-		check("давление: до 3 минут ноль", Cave.pressure(20 * 60 * 3) == 0.0);
-		check("давление: на 30 минуте максимум", Cave.pressure(20 * 60 * 30) == 1.0);
-		check("давление растёт", Cave.pressure(20 * 60 * 15) > 0.3 && Cave.pressure(20 * 60 * 15) < 0.7);
+		check("давление: до 1 минуты ноль", Cave.pressure(20 * 60) == 0.0);
+		check("давление: на 10 минуте максимум", Cave.pressure(20 * 60 * 10) == 1.0);
+		check("давление растёт", Cave.pressure(20 * 60 * 5) > 0.3 && Cave.pressure(20 * 60 * 5) < 0.7);
+		check("руд в пять раз больше", ores(level, Quest.exX, Quest.caveY, Quest.exZ) > 120);
+		check("ломаная пещеры", Cave.polyline().size() == 48 * Cave.STEP + 1);
+		check("ближайшая точка ломаной", Cave.nearestIndex(Cave.polyline().get(100)) == 100);
+		Vec3 inside = Cave.polyline().get(100);
+		fp.setPos(inside.x, inside.y, inside.z);
+		check("игрок в пещере", Cave.inCave(fp));
+		check("Пугало появляется в пещере", Dread.forceFigure(fp));
+		Figure.remove(level, Dread.state(fp), 0);
 		Util.LOGGER.info("SELFTEST: пещера готова, ошибок команд пока {}", Util.failures);
 
 		fp.setPos(0.5, 130, 0.5);
@@ -246,6 +269,7 @@ final class Selftest {
 		fp.setPos(0.5, 130, 0.5);
 		check("после сцен игрок вернулся", Math.abs(fp.getX() - 0.5) < 5 && fp.getY() < 150);
 		Scare.phone(fp);
+		check("картинка на весь экран надета", fp.getItemBySlot(EquipmentSlot.HEAD).is(Items.PAPER));
 		Scare.face(fp);
 		Scare.figure(fp);
 		Scare.random(fp);
@@ -317,12 +341,16 @@ final class Selftest {
 
 	private static void afterEyes(ServerLevel level, FakePlayer fp) {
 		check("после третьего глаза начался бой", Quest.phase == 3);
+		check("шлем вернулся после картинок", !fp.getItemBySlot(EquipmentSlot.HEAD).is(Items.PAPER));
+		check("глаза закрыты все три", Quest.eyeDone[0] && Quest.eyeDone[1] && Quest.eyeDone[2]);
 		// у настоящего игрока чанки вокруг загружены, у FakePlayer нет: держим поле загруженным сами
 		Util.run(level, new Vec3(Field.CX, Field.WY, Field.CZ),
 				"forceload add " + (Field.CX - 40) + " " + (Field.CZ - 40) + " " + (Field.CX + 40) + " " + (Field.CZ + 40));
 		driveBoss(level, fp, 20000);
 		waitFor("Пугало-босс появилось", () -> Util.tryRun(level, Vec3.ZERO, "execute if entity @e[tag=watcher_boss,limit=1]"), 6000, () -> {
 			check("босс на поле", Util.tryRun(level, Vec3.ZERO, "execute if entity @e[tag=watcher_boss,limit=1]"));
+			check("в бою нет рук и барьера", level.getBlockState(new BlockPos(Field.CX, Field.WY + 1, Field.CZ)).isAir()
+					&& level.getBlockState(new BlockPos(Field.CX - 2, Field.WY + 2, Field.CZ - 2)).isAir());
 			Util.tryRun(level, Vec3.ZERO, "data modify entity @e[tag=watcher_boss,limit=1] Health set value 0f");
 			waitFor("победа и финал", () -> Quest.phase == 4 && Cut.active(fp), 12000, () -> {
 				check("финал: игрок стоит на месте Пугала", Cut.active(fp) && Quest.phase == 4);
