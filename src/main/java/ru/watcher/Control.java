@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 final class Control {
 
 	static final String HELP = String.join("\n",
-			"§6/watcher §fкоманда [параметры]  (в чате Twitch то же самое с «!»)",
+			"§6Команды пишутся прямо со слэша: /scene 3, /whisper all, /scare phone ...  (или /watcher команда, /wt команда, или !команда в чате; из Twitch то же с «!»)",
 			"§escene §f0..6 | all | final   сцены по отдельности, все подряд, бой с Пугалом",
 			"§escare §fphone | face | figure | turn | random   скримеры (turn: «не оборачивайся»)",
 			"§ewhisper §f[1..6 | ruslan | all]   шёпоты; ruslan: реплики с именем; all: послушать все",

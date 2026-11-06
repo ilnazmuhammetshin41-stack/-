@@ -2,15 +2,12 @@ package ru.watcher;
 
 import java.util.concurrent.ConcurrentLinkedQueue;
 
-import com.mojang.brigadier.arguments.StringArgumentType;
-
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
-import net.minecraft.commands.Commands;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -89,24 +86,7 @@ public class Watcher implements ModInitializer {
 			return false;
 		});
 
-		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> {
-			for (String name : new String[] {"watcher", "wt"}) {
-				dispatcher.register(Commands.literal(name)
-						.executes(ctx -> {
-							ServerPlayer p = ctx.getSource().getPlayerOrException();
-							Util.chat(p, Control.HELP);
-							return 1;
-						})
-						.then(Commands.argument("cmd", StringArgumentType.greedyString()).executes(ctx -> {
-							ServerPlayer p = ctx.getSource().getPlayerOrException();
-							String res = Control.execute(ctx.getSource().getServer(), p, StringArgumentType.getString(ctx, "cmd"));
-							if (res != null && !res.isEmpty()) {
-								Util.chat(p, "§7" + res);
-							}
-							return 1;
-						})));
-			}
-		});
+		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> Cmds.register(dispatcher));
 	}
 
 	/** Убрать остатки прошлой сессии: актёры, фигуры, замороженные звери, шкала босса. */

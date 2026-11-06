@@ -152,6 +152,12 @@ final class Selftest {
 		CommandDispatcher<CommandSourceStack> d = s.getCommands().getDispatcher();
 		check("команда /watcher зарегистрирована", d.getRoot().getChild("watcher") != null);
 		check("команда /wt зарегистрирована", d.getRoot().getChild("wt") != null);
+		for (String top : Cmds.TOP) {
+			check("команда /" + top + " зарегистрирована", d.getRoot().getChild(top) != null);
+		}
+		check("/scene 3 разбирается", !d.parse("scene 3", s.createCommandSourceStack()).getReader().canRead());
+		check("/whisper ruslan разбирается", !d.parse("whisper ruslan", s.createCommandSourceStack()).getReader().canRead());
+		check("подсказки сцен", Cmds.OPTIONS.get("scene").contains("final") && Cmds.OPTIONS.get("voice").contains("S3_01"));
 		check("/watcher scene 1 разбирается без ошибок", d.parse("watcher scene 1", s.createCommandSourceStack()).getReader().canRead() == false);
 		check("первая минута: день", Quest.INTRO_TICKS == 1200);
 
