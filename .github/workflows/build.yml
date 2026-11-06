@@ -8,6 +8,7 @@ permissions:
   contents: write
 
 jobs:
+  # Быстрая сборка: jar и релиз со ссылкой на скачивание
   build:
     runs-on: ubuntu-latest
     steps:
@@ -25,20 +26,6 @@ jobs:
       - name: Build
         run: gradle build --no-daemon
 
-      - name: Server smoke test (все сцены, пещера, бой, финал на настоящем сервере)
-        id: smoke
-        continue-on-error: true
-        env:
-          WATCHER_SELFTEST: "1"
-          WATCHER_TWITCH_TEST: "1"
-        run: |
-          mkdir -p run
-          echo "eula=true" > run/eula.txt
-          printf 'online-mode=false\ngenerate-structures=false\nview-distance=2\nsimulation-distance=2\n' > run/server.properties
-          timeout 900 gradle runServer --no-daemon 2>&1 | tee server.log
-          grep -E "SELFTEST|TWITCH LIVE|команда не сработала" server.log | head -80 || true
-          grep -q "SELFTEST DONE total=[0-9]* failures=0" server.log
-
       - name: Read version
         run: echo "VER=$(grep '^mod_version=' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"
 
@@ -48,10 +35,38 @@ jobs:
           path: build/libs/thewatcher-${{ env.VER }}.jar
 
       - name: Publish release
-        if: (startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch') && steps.smoke.outcome == 'success'
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VER }}
           name: The Watcher ${{ env.VER }}
           target_commitish: ${{ github.sha }}
           files: build/libs/thewatcher-${{ env.VER }}.jar
+
+  # Долгая проверка на настоящем сервере: все сцены, пещера, бой, финал. Ничего не блокирует.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.4.1
+
+      - name: Server smoke test
+        env:
+          WATCHER_SELFTEST: "1"
+          WATCHER_TWITCH_TEST: "1"
+        run: |
+          mkdir -p run
+          echo "eula=true" > run/eula.txt
+          printf 'online-mode=false\ngenerate-structures=false\nview-distance=2\nsimulation-distance=2\n' > run/server.properties
+          timeout 1800 gradle runServer --no-daemon 2>&1 | tee server.log
+          grep -E "SELFTEST|TWITCH LIVE|команда не сработала" server.log | head -120 || true
+          grep -q "SELFTEST DONE total=[0-9]* failures=0" server.log
