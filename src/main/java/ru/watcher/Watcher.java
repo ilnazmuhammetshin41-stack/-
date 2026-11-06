@@ -84,8 +84,9 @@ public class Watcher implements ModInitializer {
 			if (!text.startsWith("!")) {
 				return true;
 			}
-			String res = Control.execute(((ServerLevel) sender.level()).getServer(), sender, text.substring(1));
-			if (res != null && !res.isEmpty()) {
+			String body = text.substring(1);
+			String res = Control.execute(((ServerLevel) sender.level()).getServer(), sender, body);
+			if (Control.show(body, res)) {
 				Util.chat(sender, "§7" + res);
 			}
 			return false;

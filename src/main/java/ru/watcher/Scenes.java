@@ -47,7 +47,6 @@ final class Scenes {
 	/** Все сцены подряд; по окончании выполняется done. */
 	static void playAll(ServerPlayer p, int index, Runnable done) {
 		if (index >= ALL.length) {
-			Util.bar(p, "Все сцены показаны");
 			if (done != null) {
 				done.run();
 			}

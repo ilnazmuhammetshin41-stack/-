@@ -25,6 +25,17 @@ final class Control {
 			"§ecoords §f[eyes]   координаты входа в Нору (и залов с Глазами)   §evoice §fID | all   §efx §fимя | all   §eevent §f[имя | all]   §efigure   §estage §f0..3   §eheart §f0..1   §efield   §estatus   §eoff/on",
 			"§eall §f= всё подряд: сцены, шёпоты, события, скримеры, звуки (с титрами); боя нет, в конце победа и титры");
 
+	private static final java.util.Set<String> QUIET = java.util.Set.of("event", "fx", "voice", "whisper", "scare", "turn", "heart");
+
+	/** Надписи в чате для эффектов не нужны (они мешают), показываем ответ только для ошибок и справок. */
+	static boolean show(String body, String res) {
+		if (res == null || res.isEmpty()) {
+			return false;
+		}
+		String first = body.trim().split("\\s+")[0].toLowerCase(Locale.ROOT);
+		return !QUIET.contains(first) || res.contains("Нет такого") || res.contains("Есть:") || res.contains("Пример");
+	}
+
 	private Control() {}
 
 	private static String find(String id) {
@@ -233,7 +244,6 @@ final class Control {
 			}
 			final String fk = k;
 			Util.later(t, () -> {
-				Util.bar(p, "§7звук: " + fk);
 				Voice.fx(p, fk, 1.0, 1.0);
 			});
 			t += Lines.FX.get(k) + 25;
@@ -246,7 +256,6 @@ final class Control {
 		for (String n : Ambient.NAMES.split(" ")) {
 			final String fn = n;
 			Util.later(t, () -> {
-				Util.bar(p, "§7событие: " + fn);
 				Ambient.byName(p, fn);
 			});
 			t += 20 * 14;

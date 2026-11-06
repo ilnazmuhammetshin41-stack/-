@@ -80,7 +80,7 @@ final class Cmds {
 	private static int run(CommandSourceStack src, String body) throws CommandSyntaxException {
 		ServerPlayer p = src.getPlayerOrException();
 		String res = Control.execute(src.getServer(), p, body);
-		if (res != null && !res.isEmpty()) {
+		if (Control.show(body, res)) {
 			Util.chat(p, "§7" + res);
 		}
 		return 1;
