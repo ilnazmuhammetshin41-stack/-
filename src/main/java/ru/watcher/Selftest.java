@@ -317,6 +317,9 @@ final class Selftest {
 
 	private static void afterEyes(ServerLevel level, FakePlayer fp) {
 		check("после третьего глаза начался бой", Quest.phase == 3);
+		// у настоящего игрока чанки вокруг загружены, у FakePlayer нет: держим поле загруженным сами
+		Util.run(level, new Vec3(Field.CX, Field.WY, Field.CZ),
+				"forceload add " + (Field.CX - 40) + " " + (Field.CZ - 40) + " " + (Field.CX + 40) + " " + (Field.CZ + 40));
 		driveBoss(level, fp, 20000);
 		waitFor("Пугало-босс появилось", () -> Util.tryRun(level, Vec3.ZERO, "execute if entity @e[tag=watcher_boss,limit=1]"), 6000, () -> {
 			check("босс на поле", Util.tryRun(level, Vec3.ZERO, "execute if entity @e[tag=watcher_boss,limit=1]"));
