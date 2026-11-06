@@ -102,6 +102,7 @@ public class Watcher implements ModInitializer {
 		Util.tryRun(l, at, "kill @e[tag=watcher_figure]");
 		Util.tryRun(l, at, "kill @e[tag=watcher_actor]");
 		Util.tryRun(l, at, "kill @e[tag=watcher_boss]");
+		Util.tryRun(l, at, "kill @e[tag=watcher_add]");
 		Util.tryRun(l, at, "kill @e[tag=watcher_beam]");
 		Util.tryRun(l, at, "execute as @e[tag=watcher_froze] run data merge entity @s {NoAI:0b}");
 		Util.tryRun(l, at, "tag @e[tag=watcher_froze] remove watcher_froze");

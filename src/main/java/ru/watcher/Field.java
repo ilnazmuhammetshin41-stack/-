@@ -45,7 +45,7 @@ final class Field {
 	static void setCenter(int x, int z) {
 		CX = x;
 		CZ = z;
-		CAM = new Vec3(x + 0.5, WY + 2.0, z + 0.5);
+		CAM = new Vec3(x + 0.5, WY + 2.0, z - 1.5);          // на 2 блока вперёд от центра, руки Пугала оказываются по бокам
 		FOREST_MOUTH = new Vec3(x + 31.5, WY, z - 28.5);
 		VILLAGE_GATE = new Vec3(x - 19.5, WY, z - 22.5);
 		STAGE = new Vec3(x + 0.5, WY, z - 9.5);
@@ -199,8 +199,9 @@ final class Field {
 		List<BlockPos> pts = List.of(new BlockPos(x0, 100, z0), new BlockPos(x1, 100, z1), new BlockPos(CX, 100, CZ));
 		Util.whenLoaded(l, pts, 100, () -> {
 			// старые руки (z-4, y+3 и y+2) и новые места
-			Util.run(l, v, "fill " + (CX - 6) + " " + (WY + 2) + " " + (CZ - 5) + " " + (CX + 6) + " " + (WY + 3) + " " + (CZ - 1) + " minecraft:air");
-			Util.run(l, v, "setblock " + CX + " " + (WY + 1) + " " + CZ + " " + (on ? "minecraft:barrier" : "minecraft:air"));
+			Util.run(l, v, "fill " + (CX - 6) + " " + (WY + 2) + " " + (CZ - 5) + " " + (CX + 6) + " " + (WY + 3) + " " + (CZ + 1) + " minecraft:air");
+			Util.run(l, v, "setblock " + CX + " " + (WY + 1) + " " + CZ + " minecraft:air");
+			Util.run(l, v, "setblock " + CX + " " + (WY + 1) + " " + (CZ - 2) + " " + (on ? "minecraft:barrier" : "minecraft:air"));
 			if (on) {
 				Util.run(l, v, "fill " + (CX - 4) + " " + (WY + 2) + " " + (CZ - 2) + " " + (CX - 1) + " " + (WY + 2) + " " + (CZ - 2) + " minecraft:oak_fence");
 				Util.run(l, v, "fill " + (CX + 1) + " " + (WY + 2) + " " + (CZ - 2) + " " + (CX + 4) + " " + (WY + 2) + " " + (CZ - 2) + " minecraft:oak_fence");

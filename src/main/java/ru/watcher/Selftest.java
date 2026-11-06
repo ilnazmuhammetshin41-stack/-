@@ -189,11 +189,11 @@ final class Selftest {
 
 		// реквизит сценок: руки Пугала перед глазами и опора ставятся и убираются
 		Field.props(level, true, () -> {
-			check("барьер под ногами Пугала", level.getBlockState(new BlockPos(Field.CX, Field.WY + 1, Field.CZ)).is(Blocks.BARRIER));
+			check("барьер под ногами Пугала", level.getBlockState(new BlockPos(Field.CX, Field.WY + 1, Field.CZ - 2)).is(Blocks.BARRIER));
 			check("руки Пугала рядом с глазами", level.getBlockState(new BlockPos(Field.CX - 2, Field.WY + 2, Field.CZ - 2)).is(Blocks.OAK_FENCE)
 					&& level.getBlockState(new BlockPos(Field.CX + 5, Field.WY + 2, Field.CZ - 2)).is(Blocks.HAY_BLOCK));
 			Field.props(level, false, () -> {
-				check("в бою реквизит убран", level.getBlockState(new BlockPos(Field.CX, Field.WY + 1, Field.CZ)).isAir()
+				check("в бою реквизит убран", level.getBlockState(new BlockPos(Field.CX, Field.WY + 1, Field.CZ - 2)).isAir()
 						&& level.getBlockState(new BlockPos(Field.CX - 2, Field.WY + 2, Field.CZ - 2)).isAir()
 						&& level.getBlockState(new BlockPos(Field.CX + 5, Field.WY + 2, Field.CZ - 2)).isAir());
 				startCave(level, fp);
@@ -231,8 +231,10 @@ final class Selftest {
 		check("в зале есть воздух", level.getBlockState(new BlockPos(Quest.eyeX[1] + 3, Quest.eyeY[1] + 1, Quest.eyeZ[1] + 3)).isAir());
 		check("Глаза появились", Util.tryRun(level, Vec3.ZERO, "execute if entity @e[tag=watcher_eye_hit,limit=1]"));
 		check("давление: до 1 минуты ноль", Cave.pressure(20 * 60) == 0.0);
-		check("давление: на 10 минуте максимум", Cave.pressure(20 * 60 * 10) == 1.0);
-		check("давление растёт", Cave.pressure(20 * 60 * 5) > 0.3 && Cave.pressure(20 * 60 * 5) < 0.7);
+		check("давление: на 20 минуте максимум", Cave.pressure(20 * 60 * 20) == 1.0);
+		check("давление растёт", Cave.pressure(20 * 60 * 10) > 0.3 && Cave.pressure(20 * 60 * 10) < 0.7);
+		check("таблица добычи сундуков", exists("/data/thewatcher/loot_table/chests/cave.json"));
+		check("сундуки с едой стоят в пещере", chests(level, Quest.exX, Quest.caveY, Quest.exZ) > 0);
 		check("руд в пять раз больше", ores(level, Quest.exX, Quest.caveY, Quest.exZ) > 120);
 		check("ломаная пещеры", Cave.polyline().size() == 48 * Cave.STEP + 1);
 		check("ближайшая точка ломаной", Cave.nearestIndex(Cave.polyline().get(100)) == 100);
@@ -355,7 +357,10 @@ final class Selftest {
 		driveBoss(level, fp, 20000);
 		waitFor("Пугало-босс появилось", () -> Util.tryRun(level, Vec3.ZERO, "execute if entity @e[tag=watcher_boss,limit=1]"), 6000, () -> {
 			check("босс на поле", Util.tryRun(level, Vec3.ZERO, "execute if entity @e[tag=watcher_boss,limit=1]"));
-			check("в бою нет рук и барьера", level.getBlockState(new BlockPos(Field.CX, Field.WY + 1, Field.CZ)).isAir()
+			Boss.callAdds(fp, level);
+			check("подмога появилась: зомби и лучники", Util.tryRun(level, Vec3.ZERO, "execute if entity @e[tag=watcher_add,limit=1]"));
+			Boss.clearAdds(level);
+			check("в бою нет рук и барьера", level.getBlockState(new BlockPos(Field.CX, Field.WY + 1, Field.CZ - 2)).isAir()
 					&& level.getBlockState(new BlockPos(Field.CX - 2, Field.WY + 2, Field.CZ - 2)).isAir());
 			Util.tryRun(level, Vec3.ZERO, "data modify entity @e[tag=watcher_boss,limit=1] Health set value 0f");
 			waitFor("победа и финал", () -> Quest.phase == 4 && Cut.active(fp), 12000, () -> {
@@ -375,6 +380,19 @@ final class Selftest {
 					if (id.contains("_ore")) {
 						n++;
 					}
+				}
+			}
+		}
+		return n;
+	}
+
+	/** Сколько сундуков в пещере (проверка, что сундуки с едой поставились). */
+	private static int chests(ServerLevel level, int ex, int y0, int ez) {
+		int n = 0;
+		for (int x = ex - 50; x <= ex + 50; x++) {
+			for (int z = ez - 50; z <= ez + 50; z++) {
+				if (level.getBlockState(new BlockPos(x, y0 + 1, z)).is(Blocks.CHEST)) {
+					n++;
 				}
 			}
 		}

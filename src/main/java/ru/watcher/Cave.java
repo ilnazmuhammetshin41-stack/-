@@ -14,7 +14,7 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * «Нора»: закрытый подземный лабиринт 101x101 под землёй, вход через шахту с лестницей.
- * Внутри три зала с Глазами. Чем дольше игрок в пещере, тем хуже (давление растёт с 1-й по 10-ю минуту).
+ * Внутри три зала с Глазами. Чем дольше игрок в пещере, тем хуже (давление растёт с 1-й по 20-ю минуту).
  */
 final class Cave {
 
@@ -30,6 +30,7 @@ final class Cave {
 	private static long nextPain = 0;
 	private static long nextWhisper = 0;
 	private static long nextScare = 0;
+	private static long nextDark = 0;
 	private static int lastBand = 0;
 
 	private Cave() {}
@@ -67,30 +68,55 @@ final class Cave {
 	}
 
 	private static boolean beamUp = false;
+	private static boolean beamChunk = false;
+	private static long nextBeamParticles = 0;
 
-	/** Светлый столб над входом в Нору (ориентир ночью). Пока сцена у входа не сыграна, держится; потом пропадает. */
+	/**
+	 * Свет над входом в Нору (ориентир ночью), виден издалека: высокий белый столб (он есть, пока загружен чанк входа, поэтому
+	 * чанк держится загруженным) и столб частиц, который виден за сотни блоков независимо от дальности прорисовки.
+	 * Пока сцена у входа не сыграна, держится; потом пропадает.
+	 */
 	static void beam(ServerLevel level, boolean on) {
+		Vec3 at = new Vec3(Quest.exX + 0.5, Quest.caveSurface, Quest.exZ + 0.5);
 		if (!on) {
 			if (beamUp) {
-				Util.tryRun(level, new Vec3(Quest.exX, Quest.caveSurface, Quest.exZ), "kill @e[tag=watcher_beam]");
+				Util.tryRun(level, at, "kill @e[tag=watcher_beam]");
+			}
+			if (beamChunk) {
+				Util.tryRun(level, at, "forceload remove " + Quest.exX + " " + Quest.exZ);
 			}
 			beamUp = false;
+			beamChunk = false;
 			return;
 		}
-		if (beamUp || !Quest.caveBuilt || !Quest.exSet || !level.hasChunkAt(new BlockPos(Quest.exX, 64, Quest.exZ))) {
+		if (!Quest.caveBuilt || !Quest.exSet) {
+			return;
+		}
+		if (!beamChunk) {
+			beamChunk = true;
+			Util.run(level, at, "forceload add " + Quest.exX + " " + Quest.exZ);
+		}
+		if (Util.now >= nextBeamParticles) {
+			nextBeamParticles = Util.now + 20;
+			for (int h : new int[] {15, 45, 80}) {
+				Util.run(level, at, "particle minecraft:end_rod " + Util.n(at.x) + " " + Util.n(at.y + h) + " " + Util.n(at.z)
+						+ " 0.25 18 0.25 0 70 force");
+			}
+		}
+		if (beamUp || !level.hasChunkAt(new BlockPos(Quest.exX, 64, Quest.exZ))) {
 			return;
 		}
 		beamUp = true;
-		Vec3 at = new Vec3(Quest.exX + 0.5, Quest.caveSurface, Quest.exZ + 0.5);
 		Util.tryRun(level, at, "kill @e[tag=watcher_beam]");          // остаток прошлой сессии
-		Util.run(level, at, "summon block_display " + Util.n(at.x - 0.4) + " " + Util.n(at.y + 1) + " " + Util.n(at.z - 0.4)
-				+ " {Tags:[\"watcher_beam\"],block_state:{Name:\"minecraft:white_stained_glass\"},view_range:6.0f,"
+		Util.run(level, at, "summon block_display " + Util.n(at.x - 0.6) + " " + Util.n(at.y + 1) + " " + Util.n(at.z - 0.6)
+				+ " {Tags:[\"watcher_beam\"],block_state:{Name:\"minecraft:white_concrete\"},view_range:8.0f,"
 				+ "brightness:{block:15,sky:15},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
-				+ "scale:[0.8f,160f,0.8f],translation:[0f,0f,0f]}}");
+				+ "scale:[1.2f,300f,1.2f],translation:[0f,0f,0f]}}");
 	}
 
 	static void resetBeam() {
 		beamUp = false;
+		beamChunk = false;
 	}
 
 	/** Текст с координатами входа (команда coords). */
@@ -296,7 +322,7 @@ final class Cave {
 			int[] n = path.get(3 + rnd.nextInt(path.size() - 6));
 			int cx = nodeX(ex, n[0]) + 2;
 			int cz = nodeZ(ez, n[1]) + 2 - 4 * rnd.nextInt(2);
-			set(l, at, cx, y0 + 1, cz, "minecraft:chest[facing=west]{LootTable:\"minecraft:chests/simple_dungeon\"}");
+			set(l, at, cx, y0 + 1, cz, "minecraft:chest[facing=west]{LootTable:\"thewatcher:chests/cave\"}");
 		}
 
 		// 4) три зала с Глазами: на 17-м, 33-м и 49-м узле пути
@@ -448,12 +474,17 @@ final class Cave {
 		Quest.eyeDestroyed(p, idx);
 	}
 
-	// ====== Давление: с 1-й по 10-ю минуту всё хуже ======
+	// ====== Давление: с 1-й по 20-ю минуту всё хуже ======
 
-	/** 0 до 1-й минуты в пещере, 1.0 на 10-й. */
+	/** Минут в пещере до полного давления. */
+	static final double FULL_MINUTES = 20.0;
+	/** С какой минуты начинает мигать тьма (до этого обзор не мешает). */
+	static final double DARK_FROM_MINUTE = 10.0;
+
+	/** 0 до 1-й минуты в пещере, 1.0 на 20-й. */
 	static double pressure(long caveTicks) {
 		double minutes = caveTicks / 1200.0;
-		return Math.max(0, Math.min(1, (minutes - 1.0) / 9.0));
+		return Math.max(0, Math.min(1, (minutes - 1.0) / (FULL_MINUTES - 1.0)));
 	}
 
 	static double pressureOf(ServerPlayer p) {
@@ -498,8 +529,11 @@ final class Cave {
 			return;
 		}
 
-		// тьма пульсирует
-		if (now % 100 == 0) {
+		// тьма пульсирует только после 10-й минуты: сначала редко (раз в 30 с), к 20-й раз в 5 с
+		double minutes = Quest.caveTicks / 1200.0;
+		if (minutes >= DARK_FROM_MINUTE && now >= nextDark) {
+			double d = Math.min(1, (minutes - DARK_FROM_MINUTE) / (FULL_MINUTES - DARK_FROM_MINUTE));
+			nextDark = now + (long) lerp(600, 100, d);
 			Util.runAs(p, "effect give @s minecraft:darkness " + (int) lerp(3, 9, k) + " 0 true");
 		}
 		// шёпот (голос Пугала) чаще и чаще
@@ -518,7 +552,7 @@ final class Cave {
 			nextScare = now + 20L * Util.rand(60, 120);
 			Scare.random(p);
 		}
-		// после 10-й минуты: слепота, тошнота, замедление
+		// после 20-й минуты: слепота, тошнота, замедление
 		if (k >= 1.0) {
 			if (now % 200 == 0) {
 				Util.runAs(p, "effect give @s minecraft:blindness 4 0 true");

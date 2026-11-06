@@ -24,6 +24,9 @@ final class World {
 
 	/** false отменяет урон. */
 	static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
+		if (entity.entityTags().contains(Figure.TAG) || entity.entityTags().contains("watcher_actor")) {
+			return false;          // Пугало, которое ходит за игроком, и актёры сценок бессмертны (убить можно только командой)
+		}
 		if (!(entity instanceof ServerPlayer p)) {
 			return true;
 		}
@@ -31,8 +34,8 @@ final class World {
 			return false;
 		}
 		Entity attacker = source.getEntity();
-		if (attacker instanceof Mob && !attacker.entityTags().contains("watcher_boss")) {
-			return false;      // обычные злые мобы только пугают
+		if (attacker instanceof Mob && Quest.phase != 3 && !attacker.entityTags().contains("watcher_boss")) {
+			return false;      // обычные злые мобы только пугают (в бою с Пугалом они бьют по-настоящему)
 		}
 		if (Quest.deathProtected(p) && p.getHealth() - amount <= 0.0F) {
 			p.setHealth(1.0F);   // полсердца, но живой

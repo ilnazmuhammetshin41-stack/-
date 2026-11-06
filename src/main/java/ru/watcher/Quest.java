@@ -273,19 +273,13 @@ final class Quest {
 				Field.ensure(level, null);
 			}
 			Cave.guidance(p, level);
-			// ночью видно хуже: свет над входом в Нору единственный ориентир, пока не дойдёшь до неё
-			if (playTicks % 100 == 0) {
-				Util.runAs(p, "effect give @s minecraft:darkness 12 0 true");
+			// ночью видно хуже (короткие затемнения раз в полминуты), но между ними столб света над входом виден издалека
+			if (playTicks % 600 == 0 && !Cave.inCave(p)) {
+				Util.runAs(p, "effect give @s minecraft:darkness 5 0 true");
 			}
 			Cave.beam(level, !scene3Done);
-			if (!flash1 && playTicks >= 20L * 60 * 4 && !Cave.inCave(p)) {
-				flash1 = true;
-				Scenes.play(p, "1", true, () -> save(server));
-				return;
-			}
-			if (!flash2 && playTicks >= 20L * 60 * 8 && !Cave.inCave(p)) {
-				flash2 = true;
-				Scenes.play(p, "2", true, () -> save(server));
+			if (!(flash1 && flash2) && playTicks >= 20L * 60 * 5 && !Cave.inCave(p)) {
+				playFlashes(p, server, null);        // через 5 минут сразу две сцены подряд: «Поле» и «Пуговицы»
 				return;
 			}
 			if (caveBuilt && Cave.atShaft(p)) {
@@ -299,15 +293,49 @@ final class Quest {
 	}
 
 	private static void enterCave(ServerPlayer p) {
+		MinecraftServer server = ((ServerLevel) p.level()).getServer();
 		Cave.beam((ServerLevel) p.level(), false);
 		if (!scene3Done) {
 			scene3Done = true;
-			Scenes.play(p, "3", true, () -> {
-				phase = 2;
-				save(((ServerLevel) p.level()).getServer());
+			// если игрок спустился раньше пятой минуты, сначала досматриваются сцены 1 и 2, и только потом 3
+			playFlashes(p, server, () -> {
+				if (!Scenes.play(p, "3", true, () -> {
+					phase = 2;
+					save(server);
+				})) {
+					phase = 2;
+				}
 			});
 		} else {
 			phase = 2;
+		}
+	}
+
+	/** Сцены 1 и 2 подряд (те из них, что ещё не показаны); потом then (если задан). */
+	static void playFlashes(ServerPlayer p, MinecraftServer server, Runnable then) {
+		boolean need1 = !flash1;
+		boolean need2 = !flash2;
+		Runnable done = () -> {
+			save(server);
+			if (then != null) {
+				then.run();
+			}
+		};
+		Runnable second = () -> {
+			if (need2 && Scenes.play(p, "2", true, done)) {
+				flash2 = true;
+			} else {
+				done.run();
+			}
+		};
+		if (need1) {
+			if (Scenes.play(p, "1", true, second)) {
+				flash1 = true;
+			} else if (then != null) {
+				then.run();
+			}
+		} else {
+			second.run();
 		}
 	}
 

@@ -9,16 +9,20 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 
-/** Бой с Пугалом на поле и финал. Босс: 160 здоровья, медленный и не очень сильный: от него можно уворачиваться. */
+/**
+ * Бой с Пугалом на поле и финал. Босс: 200 здоровья, быстрый, бьёт на 8, пять стадий: на 80% и 60% здоровья зовёт
+ * пять зомби и двух лучников, на 40% и 20% «моргает» игроку за спину (и дальше делает это снова и снова).
+ */
 final class Boss {
 
-	static final double MAX_HP = 160;
+	static final double MAX_HP = 200;
 
 	private static UUID id;
 	private static boolean up = false;
 	private static boolean introRunning = false;
 	private static boolean ending = false;
-	private static int thirds = 0;
+	private static int stage = 1;
+	private static long nextBlink = 0;
 	private static long respawnAt = 0;
 	private static long nextAura = 0;
 
@@ -29,7 +33,8 @@ final class Boss {
 		up = false;
 		introRunning = false;
 		ending = false;
-		thirds = 0;
+		stage = 1;
+		nextBlink = 0;
 		respawnAt = 0;
 	}
 
@@ -48,6 +53,7 @@ final class Boss {
 		Quest.bossHp = MAX_HP;
 		Quest.save(level.getServer());
 		reset();
+		clearAdds(level);
 		Field.ensure(level, () -> Field.props(level, false, () -> {       // руки Пугала и опора камеры в бою не нужны
 			Vec3 s = spawnSpot();
 			World.setDay(level, false);
@@ -72,7 +78,13 @@ final class Boss {
 		Util.runAs(p, "spawnpoint @s " + (int) Math.floor(s.x) + " " + (int) s.y + " " + (int) Math.floor(s.z));
 	}
 
+	private static int stageFor(double hp) {
+		double f = hp / MAX_HP;
+		return f < 0.2 ? 5 : f < 0.4 ? 4 : f < 0.6 ? 3 : f < 0.8 ? 2 : 1;
+	}
+
 	static void spawn(ServerPlayer p, ServerLevel level, double hp) {
+		stage = stageFor(hp);
 		Vec3 at = bossSpot();
 		id = Actors.boss(level, at, MAX_HP);
 		Util.run(level, at, "data modify entity " + id + " Health set value " + Util.n(Math.max(1, hp)) + "f");
@@ -139,15 +151,20 @@ final class Boss {
 		if (b instanceof Mob m && m.getTarget() == null) {
 			m.setTarget(p);
 		}
-		// на 2/3 и на 1/3 здоровья Пугало «моргает» к игроку за спину
-		double frac = hp / MAX_HP;
-		if ((frac < 0.66 && thirds == 0) || (frac < 0.33 && thirds == 1)) {
-			thirds++;
-			Vec3 behind = p.position().add(Util.backDir(p).scale(3.0));
-			Actors.tp(level, id, behind, Actors.yawTo(behind, p.position()));
-			Util.runAs(p, "effect give @s minecraft:darkness 4 0 true");
-			Util.playHead(p, "minecraft:entity.warden.heartbeat", "master", 2.0, 0.8);
-			Ambient.whisperLine(p);
+		// стадии по здоровью: 80% и 60% зовут подмогу, 40% и 20% телепорт за спину, дальше он «моргает» сам
+		int target = stageFor(hp);
+		while (stage < target) {
+			stage++;
+			if (stage <= 3) {
+				callAdds(p, level);
+			} else {
+				blinkBehind(p, level);
+				nextBlink = Util.now + 20 * 22;
+			}
+		}
+		if (stage >= 4 && Util.now >= nextBlink && p.position().distanceTo(b.position()) > 6) {
+			nextBlink = Util.now + 20 * 22;
+			blinkBehind(p, level);
 		}
 		// тьма вокруг, пока Пугало рядом
 		if (Util.now >= nextAura && p.position().distanceTo(b.position()) < 14) {
@@ -160,8 +177,37 @@ final class Boss {
 		}
 	}
 
+	/** Пугало «моргает» к игроку за спину. */
+	private static void blinkBehind(ServerPlayer p, ServerLevel level) {
+		Vec3 behind = p.position().add(Util.backDir(p).scale(3.0));
+		Actors.tp(level, id, behind, Actors.yawTo(behind, p.position()));
+		Util.runAs(p, "effect give @s minecraft:darkness 4 0 true");
+		Util.playHead(p, "minecraft:entity.warden.heartbeat", "master", 2.0, 0.8);
+		Ambient.whisperLine(p);
+	}
+
+	/** Подмога: пять зомби и два лучника вокруг игрока. Теперь в бою их урон настоящий. */
+	static void callAdds(ServerPlayer p, ServerLevel level) {
+		Vec3 pp = p.position();
+		for (int i = 0; i < 7; i++) {
+			double ang = Util.randD(0, Math.PI * 2);
+			double r = Util.randD(7, 11);
+			double x = Math.max(Field.CX - Field.R + 4, Math.min(Field.CX + Field.R - 5, pp.x + Math.cos(ang) * r));
+			double z = Math.max(Field.CZ - Field.R + 4, Math.min(Field.CZ + Field.R - 5, pp.z + Math.sin(ang) * r));
+			Util.run(level, pp, "summon " + (i < 5 ? "zombie" : "skeleton") + " " + Util.n(x) + " " + Util.n(Field.WY) + " " + Util.n(z)
+					+ " {Tags:[\"watcher_add\"],PersistenceRequired:1b}");
+		}
+		Util.playHead(p, "minecraft:entity.zombie.ambient", "master", 1.5, 0.6);
+		Util.bar(p, "§4Они пришли на зов.");
+	}
+
+	static void clearAdds(ServerLevel level) {
+		Util.tryRun(level, Vec3.ZERO, "kill @e[tag=watcher_add]");
+	}
+
 	/** Игрок погиб в бою: Пугало уходит, игрок возрождается на поле, бой продолжится с тем же здоровьем босса. */
 	static void playerDown(ServerLevel level) {
+		clearAdds(level);
 		if (up) {
 			Util.tryRun(level, Vec3.ZERO, "bossbar remove thewatcher:boss");
 			Actors.kill(level, id);
@@ -183,6 +229,7 @@ final class Boss {
 		Util.run(level, where, "particle minecraft:soul " + Util.n(where.x) + " " + Util.n(where.y + 1.5) + " " + Util.n(where.z)
 				+ " 0.6 1.2 0.6 0.05 80 force");
 		Actors.kill(level, id);
+		clearAdds(level);
 		Util.playHead(p, "minecraft:block.beacon.deactivate", "master", 1.4, 0.8);
 		Quest.phase = 4;
 		Quest.save(level.getServer());

@@ -46,15 +46,15 @@ final class Actors {
 		return id;
 	}
 
-	/** Пугало-босс: живое, с ИИ, уворачиваться можно (медленнее и слабее обычного зомби). */
+	/** Пугало-босс: живое, с ИИ, быстрое (в 2 раза быстрее прежнего), бьёт на 8. */
 	static UUID boss(ServerLevel l, Vec3 at, double hp) {
 		UUID id = UUID.randomUUID();
 		Util.run(l, at, "summon husk " + Util.n(at.x) + " " + Util.n(at.y) + " " + Util.n(at.z)
 				+ " {UUID:" + Util.uuidNbt(id) + ",PersistenceRequired:1b,Tags:[\"watcher_boss\"]," + dress() + "}");
 		Util.run(l, at, "attribute " + id + " minecraft:scale base set 1.6");
 		Util.run(l, at, "attribute " + id + " minecraft:max_health base set " + Util.n(hp));
-		Util.run(l, at, "attribute " + id + " minecraft:attack_damage base set 5");
-		Util.run(l, at, "attribute " + id + " minecraft:movement_speed base set 0.21");
+		Util.run(l, at, "attribute " + id + " minecraft:attack_damage base set 8");
+		Util.run(l, at, "attribute " + id + " minecraft:movement_speed base set 0.42");
 		Util.run(l, at, "attribute " + id + " minecraft:follow_range base set 64");
 		Util.run(l, at, "attribute " + id + " minecraft:knockback_resistance base set 0.7");
 		Util.run(l, at, "data modify entity " + id + " Health set value " + Util.n(hp) + "f");

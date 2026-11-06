@@ -63,12 +63,12 @@ final class Lines {
 		add("NO_DIE", "Пугало", "Нет, ты не умрёшь, ты не умрёшь, пока я тебе этого не разрешу. Понял?", 164, true);
 		FX.put("breath", 130);
 		FX.put("cough", 96);
-		FX.put("ending_thanks", 3556);
+		FX.put("ending_thanks", 2504);
 		FX.put("hum", 484);
-		FX.put("phone", 185);
+		FX.put("phone", 118);
 		FX.put("rasp", 72);
 		FX.put("roar", 104);
-		FX.put("scream_face", 94);
+		FX.put("scream_face", 72);
 		FX.put("scream_loxbster", 52);
 		FX.put("scream_madjkl", 13);
 		FX.put("scream_shipovnik", 23);

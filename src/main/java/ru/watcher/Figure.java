@@ -147,10 +147,10 @@ final class Figure {
 			s.safe = 0;
 		}
 		if ((!lit || inCave) && now % 10 == 0) {
-			double step = hunt ? 1.4 : 1.0;
+			double step = hunt ? 0.9 : 0.65;          // 65% прежней скорости
 			if (observed) {
 				// смотришь на него: оно застыло (не двигается и не исчезает)
-			} else if (inCave ? caveStep(level, p, fig, step) : stepToward(level, p, fig, step)) {
+			} else if (inCave ? caveStepPaced(level, p, s, fig, step) : stepToward(level, p, fig, step)) {
 				s.stuck = 0;
 				s.lastMove = now;
 			} else {
@@ -168,6 +168,17 @@ final class Figure {
 		if (!observed) {
 			face(level, p, fig.getUUID(), fig.position());
 		}
+	}
+
+	/** В пещере шаг только целыми блоками: дробная скорость копится и тратится по блоку. */
+	private static boolean caveStepPaced(ServerLevel level, ServerPlayer p, Dread.State s, Entity fig, double step) {
+		s.acc += step;
+		int n = (int) s.acc;
+		if (n <= 0) {
+			return true;
+		}
+		s.acc -= n;
+		return caveStep(level, p, fig, n);
 	}
 
 	/** В пещере: шаг по ходам лабиринта в сторону игрока (по ломаной линии коридоров), в залах напрямую. */

@@ -62,14 +62,14 @@ final class Scare {
 
 	/** Розовый телефон резко на весь экран и очень громкая песня. */
 	static void phone(ServerPlayer p) {
-		overlay(p, "phone", 56);
+		overlay(p, "phone", 118);        // картинка висит, пока играет вся мелодия
 		Voice.fx(p, "phone", 1.0, 1.0);
 		Util.chat(p, "§8...");
 	}
 
 	/** Фото на весь экран и крик. */
 	static void face(ServerPlayer p) {
-		overlay(p, "face", 50);
+		overlay(p, "face", 72);
 		Voice.fx(p, "scream_face", 1.0, 1.0);
 	}
 

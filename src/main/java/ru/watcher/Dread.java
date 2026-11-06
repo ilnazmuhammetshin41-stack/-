@@ -42,6 +42,7 @@ final class Dread {
 		int stare;
 		int stuck;
 		int safe;
+		double acc;
 	}
 
 	static void reset() {
