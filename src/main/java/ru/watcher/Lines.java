@@ -71,7 +71,6 @@ final class Lines {
 		FX.put("scream_loxbster", 52);
 		FX.put("scream_madjkl", 13);
 		FX.put("scream_shipovnik", 23);
-		FX.put("ending_thanks", 2346);
 	}
 
 	private static void add(String id, String nick, String text, int ticks, boolean subtitle) {

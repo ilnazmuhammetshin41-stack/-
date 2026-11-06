@@ -33,6 +33,7 @@ public class Watcher implements ModInitializer {
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			Util.now++;
 			Util.runTasks();
+			Builder.tick();
 			Dread.tick(server);
 			if (Util.now % 1200 == 0) {
 				World.applyRules(server);
@@ -63,6 +64,8 @@ public class Watcher implements ModInitializer {
 			Dread.reset();
 			Cut.reset();
 			Boss.reset();
+			Builder.reset();
+			Field.reset();
 		});
 
 		// удары по Глазам в пещере

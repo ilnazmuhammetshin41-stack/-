@@ -22,7 +22,7 @@ final class Control {
 			"§ewhisper §f[1..6 | ruslan | all]   шёпоты; ruslan: реплики с именем; all: послушать все",
 			"§ecave §fbuild | tp | start | pressure <минут> | status   пещера",
 			"§eeye §f1..3   разбить Глаз (запустит его сцену)   §eboss   §eending   §edie   §ereset",
-			"§evoice §fID | all   §efx §fимя | all   §eevent §f[имя | all]   §efigure   §estage §f0..3   §eheart §f0..1   §efield   §estatus   §eoff/on",
+			"§ecoords §f[eyes]   координаты входа в Нору (и залов с Глазами)   §evoice §fID | all   §efx §fимя | all   §eevent §f[имя | all]   §efigure   §estage §f0..3   §eheart §f0..1   §efield   §estatus   §eoff/on",
 			"§eall §f= всё подряд: сцены, шёпоты, события, скримеры, звуки (с титрами)");
 
 	private Control() {}
@@ -47,6 +47,9 @@ final class Control {
 		switch (cmd) {
 			case "", "help" -> {
 				return HELP;
+			}
+			case "coords" -> {
+				return Cave.coords(a1.equals("eyes") || a1.equals("глаза"));
 			}
 			case "status" -> {
 				return Quest.status() + ", стадия страха " + Dread.stageOf(Dread.state(p));
@@ -179,6 +182,7 @@ final class Control {
 				return "Строю поле";
 			}
 			case "reset" -> {
+				Cut.abort(p);
 				Quest.resetGame(server);
 				Dread.reset();
 				Boss.reset();
@@ -367,7 +371,12 @@ final class Control {
 			return;
 		}
 		try {
-			execute(server, players.get(0), body);
+			String res = execute(server, players.get(0), body);
+			// эти команды из Twitch показывают ответ в игре (например, координаты входа для подсказки стримеру)
+			String first = body.split("\\s+")[0].toLowerCase();
+			if (res != null && (first.equals("coords") || first.equals("status") || first.equals("help"))) {
+				Util.chat(players.get(0), "§7" + res);
+			}
 		} catch (Exception e) {
 			Util.LOGGER.warn("[watcher] команда из чата «{}» не выполнилась: {}", body, e.toString());
 		}

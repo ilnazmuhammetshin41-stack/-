@@ -85,12 +85,12 @@ final class Scenes {
 			double cx = Field.CX + 0.5;
 			double cz = Field.CZ + 0.5;
 			// люди проходят мимо и ни разу не смотрят на Пугало
-			UUID a = c.actor(Actors.villager(l, new Vec3(cx - 36, 200, cz - 16), null, false));
-			UUID b = c.actor(Actors.villager(l, new Vec3(cx + 28, 200, cz - 24), null, false));
-			UUID d = c.actor(Actors.villager(l, new Vec3(cx - 24, 200, cz - 30), null, false));
-			c.at(10, () -> Actors.walk(l, a, new Vec3(cx - 36, 200, cz - 16), new Vec3(cx + 24, 200, cz - 16), 420, null));
-			c.at(40, () -> Actors.walk(l, b, new Vec3(cx + 28, 200, cz - 24), new Vec3(cx - 26, 200, cz - 24), 440, null));
-			c.at(30, () -> Actors.walk(l, d, new Vec3(cx - 24, 200, cz - 30), new Vec3(cx - 6, 200, cz - 12), 260, null));
+			UUID a = c.actor(Actors.villager(l, new Vec3(cx - 30, Field.WY, cz - 16), null, false));
+			UUID b = c.actor(Actors.villager(l, new Vec3(cx + 24, Field.WY, cz - 24), null, false));
+			UUID d = c.actor(Actors.villager(l, new Vec3(cx - 20, Field.WY, cz - 30), null, false));
+			c.at(10, () -> Actors.walk(l, a, new Vec3(cx - 30, Field.WY, cz - 16), new Vec3(cx + 20, Field.WY, cz - 16), 420, null));
+			c.at(40, () -> Actors.walk(l, b, new Vec3(cx + 24, Field.WY, cz - 24), new Vec3(cx - 22, Field.WY, cz - 24), 440, null));
+			c.at(30, () -> Actors.walk(l, d, new Vec3(cx - 20, Field.WY, cz - 30), new Vec3(cx - 6, Field.WY, cz - 12), 260, null));
 			int t = 70;
 			t = c.voice(t, "S1_01");
 			t = c.voice(t, "S1_02");
@@ -108,14 +108,14 @@ final class Scenes {
 			double cx = Field.CX + 0.5;
 			double cz = Field.CZ + 0.5;
 			Vec3 gate = Field.VILLAGE_GATE;
-			Vec3 near = new Vec3(cx, 200, cz - 4.5);
+			Vec3 near = new Vec3(cx, Field.WY, cz - 4.5);
 			UUID luna = c.actor(Actors.villager(l, gate, Voice.LUNA, true));
-			c.at(10, () -> Actors.walk(l, luna, gate, near, 200, null));
+			c.at(10, () -> Actors.walk(l, luna, gate, near, Field.WY, null));
 			c.at(215, () -> Actors.tp(l, luna, near, 0));    // повернулась лицом к Пугалу
 			int t = 230;
 			t = c.voice(t, "S2_01");
 			t = c.voice(t, "S2_02");
-			c.at(t - 20, () -> Util.run(l, near, "particle minecraft:happy_villager " + Util.n(near.x) + " 201.6 " + Util.n(near.z) + " 0.4 0.4 0.4 0.02 18 force"));
+			c.at(t - 20, () -> Util.run(l, near, "particle minecraft:happy_villager " + Util.n(near.x) + " " + Util.n(Field.WY + 1.6) + " " + Util.n(near.z) + " 0.4 0.4 0.4 0.02 18 force"));
 			t = c.voice(t, "S2_03");
 			t = c.voice(t, "S2_04");
 			t = c.voice(t, "S2_05");
@@ -208,7 +208,7 @@ final class Scenes {
 			c.at(hit + 10, () -> Actors.kill(l, man));
 			UUID eye = UUID.randomUUID();
 			c.actor(eye);
-			c.at(hit + 170, () -> Util.run(l, st, "summon item_display " + Util.n(st.x) + " 201.4 " + Util.n(st.z)
+			c.at(hit + 170, () -> Util.run(l, st, "summon item_display " + Util.n(st.x) + " " + Util.n(Field.WY + 1.4) + " " + Util.n(st.z)
 					+ " {UUID:" + Util.uuidNbt(eye) + ",item:{id:\"minecraft:ender_eye\",count:1},billboard:\"center\","
 					+ "Glowing:1b,glow_color_override:16711680,brightness:{block:15,sky:15},"
 					+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[1.6f,1.6f,1.6f],translation:[0f,0f,0f]}}"));

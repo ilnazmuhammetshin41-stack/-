@@ -34,11 +34,11 @@ final class Boss {
 	}
 
 	private static Vec3 spawnSpot() {
-		return new Vec3(Field.CX + 0.5, 200, Field.CZ + 8.5);
+		return new Vec3(Field.CX + 0.5, Field.WY, Field.CZ + 8.5);
 	}
 
 	private static Vec3 bossSpot() {
-		return new Vec3(Field.CX + 0.5, 200, Field.CZ - 16.5);
+		return new Vec3(Field.CX + 0.5, Field.WY, Field.CZ - 16.5);
 	}
 
 	/** Начало боя: игрока переносят на поле, точка возрождения ставится туда же, Пугало вступает. */
@@ -186,18 +186,15 @@ final class Boss {
 		Util.later(t, () -> finale(p));
 	}
 
-	/** Игрок становится новым Пугалом: переносится на его место, остаётся стоять; титры; через ~14 с голосовое. */
+	/** Игрок становится новым Пугалом: переносится на его место и остаётся стоять; титры на весь экран. */
 	static void finale(ServerPlayer p) {
 		Cut.start(p, true, false, false, c -> {
 			Util.runAs(p, "effect clear @s minecraft:night_vision");
 			c.at(30, () -> Util.title(p, "{text:\"ТЫ ПРОШЁЛ ИГРУ\",color:\"gold\",bold:true}", 10, 80, 20));
 			c.at(160, () -> Util.title(p, "{text:\"Спасибо, что смотрел\",color:\"white\",bold:true}", 10, 80, 20));
 			c.at(290, () -> Util.title(p, "{text:\"Теперь ты смотришь\",color:\"dark_red\",bold:true}", 10, 90, 20));
-			// голосовое-благодарность: через ~14 секунд после переноса
-			c.at(280, () -> Voice.fx(p, "ending_thanks", 1.0, 1.0));
-			int end = 280 + Voice.fxTicks("ending_thanks") + 40;
-			c.at(end, () -> Util.title(p, "{text:\"КОНЕЦ\",color:\"gold\",bold:true}", 20, 400, 40));
-			// игрок остаётся стоять на месте Пугала (сценка специально не завершается)
+			c.at(440, () -> Util.title(p, "{text:\"КОНЕЦ\",color:\"gold\",bold:true}", 20, 200, 40));
+			// игрок остаётся стоять на месте Пугала (сценка специально не завершается; /reset снимает её)
 		}, null);
 	}
 }

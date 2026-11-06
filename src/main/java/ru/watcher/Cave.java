@@ -55,7 +55,7 @@ final class Cave {
 	// ====== Ориентир: гул из-под земли (без компаса) ======
 
 	static void guidance(ServerPlayer p, ServerLevel level) {
-		if (Quest.caveBuilt || !Quest.exSet) {
+		if (!Quest.caveBuilt || !Quest.exSet || inCave(p)) {
 			return;
 		}
 		if (Util.now - lastHum < 20 * 21) {
@@ -66,20 +66,63 @@ final class Cave {
 		Util.play(p, "thewatcher:fx.hum", "master", new Vec3(Quest.exX + 0.5, p.getY(), Quest.exZ + 0.5), 14, 1.0);
 	}
 
-	// ====== Постройка ======
-
-	static void maybeBuild(ServerPlayer p, ServerLevel level) {
-		if (Quest.caveBuilt || building || !Quest.exSet) {
-			return;
+	/** Текст с координатами входа (команда coords). */
+	static String coords(boolean eyes) {
+		if (!Quest.exSet) {
+			return "Вход в Нору ещё не выбран";
 		}
-		double dx = p.getX() - Quest.exX;
-		double dz = p.getZ() - Quest.exZ;
-		if (Math.hypot(dx, dz) < 70) {
-			build(level);
+		String s = "Вход в Нору: X " + Quest.exX + ", Z " + Quest.exZ + (Quest.caveBuilt ? ", Y " + (Quest.caveSurface + 1) : "")
+				+ (Quest.caveBuilt ? "" : " (ещё строится)");
+		if (eyes && Quest.caveBuilt) {
+			for (int k = 0; k < 3; k++) {
+				s += "\nЗал с Глазом " + (k + 1) + (Quest.eyeDone[k] ? " (закрыт)" : "") + ": X " + Quest.eyeX[k] + ", Y " + Quest.eyeY[k] + ", Z " + Quest.eyeZ[k];
+			}
 		}
+		return s;
 	}
 
-	/** Строит пещеру вокруг выбранного входа (когда игрок подошёл достаточно близко, чтобы чанки были загружены). */
+	// ====== Постройка ======
+
+	private static boolean loadedAround(ServerLevel level, int x, int z, int a) {
+		return level.hasChunkAt(new BlockPos(x, 64, z)) && level.hasChunkAt(new BlockPos(x - a, 64, z - a))
+				&& level.hasChunkAt(new BlockPos(x + a, 64, z + a)) && level.hasChunkAt(new BlockPos(x - a, 64, z + a))
+				&& level.hasChunkAt(new BlockPos(x + a, 64, z - a));
+	}
+
+	/** Вход ищем рядом со стартом на суше, там, где мир уже создан (не нужно генерировать новые чанки). */
+	static int[] chooseEntrance(ServerLevel level, ServerPlayer p) {
+		int a = HALF + 4;
+		for (int dist : new int[] {70, 90, 110, 60}) {
+			for (int k = 0; k < 16; k++) {
+				double ang = Util.randD(0, Math.PI * 2);
+				int x = (int) Math.floor(p.getX() + Math.cos(ang) * dist);
+				int z = (int) Math.floor(p.getZ() + Math.sin(ang) * dist);
+				if (!loadedAround(level, x, z, a)) {
+					continue;
+				}
+				int sy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+				if (sy < 63 || !level.getBlockState(new BlockPos(x, sy - 1, z)).getFluidState().isEmpty()) {
+					continue;
+				}
+				return new int[] {x, z};
+			}
+		}
+		return new int[] {(int) Math.floor(p.getX()) + 70, (int) Math.floor(p.getZ())};
+	}
+
+	/** Заранее (в первую минуту дня): выбрать вход и построить Нору понемногу, по чуть-чуть за тик. */
+	static void prebuild(ServerPlayer p, ServerLevel level) {
+		if (Quest.caveBuilt || building) {
+			return;
+		}
+		int[] spot = chooseEntrance(level, p);
+		Quest.exX = spot[0];
+		Quest.exZ = spot[1];
+		Quest.exSet = true;
+		build(level);
+	}
+
+	/** Строит пещеру вокруг входа Quest.exX/exZ. */
 	static void build(ServerLevel level) {
 		if (building) {
 			return;
@@ -91,24 +134,10 @@ final class Cave {
 			building = false;
 			return;
 		}
-		// вход должен быть на суше
-		for (int tries = 0; tries < 30; tries++) {
-			int sy0 = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ex, ez);
-			if (level.getBlockState(new BlockPos(ex, sy0 - 1, ez)).getFluidState().isEmpty()) {
-				break;
-			}
-			ex += Util.rand(-12, 12);
-			ez += Util.rand(-12, 12);
-			if (!level.hasChunkAt(new BlockPos(ex, 64, ez))) {
-				break;
-			}
-		}
 		final int fx = ex;
 		final int fz = ez;
 		int sy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fx, fz);
 		int y0 = Math.max(-40, Math.min(100, sy - 38));
-		Quest.exX = fx;
-		Quest.exZ = fz;
 		Quest.caveY = y0;
 		Quest.caveSurface = sy;
 		Vec3 at = new Vec3(fx, sy, fz);
@@ -118,10 +147,12 @@ final class Cave {
 				new BlockPos(fx - a, y0, fz + a), new BlockPos(fx + a, y0, fz - a), new BlockPos(fx, y0, fz));
 		Util.whenLoaded(level, pts, 600, () -> {
 			doBuild(level, fx, fz, y0, sy);
-			Quest.caveBuilt = true;
-			building = false;
-			Quest.save(level.getServer());
-			Util.later(80, () -> Util.run(level, at, "forceload remove " + (fx - a) + " " + (fz - a) + " " + (fx + a) + " " + (fz + a)));
+			Builder.then(() -> {
+				Quest.caveBuilt = true;
+				building = false;
+				Quest.save(level.getServer());
+				Util.later(80, () -> Util.run(level, at, "forceload remove " + (fx - a) + " " + (fz - a) + " " + (fx + a) + " " + (fz + a)));
+			});
 		});
 	}
 
@@ -129,8 +160,14 @@ final class Cave {
 		long area = (long) (Math.abs(x2 - x1) + 1) * (Math.abs(z2 - z1) + 1);
 		int layers = (int) Math.max(1, 30000 / Math.max(1, area));
 		for (int y = y1; y <= y2; y += layers) {
-			Util.run(l, at, "fill " + x1 + " " + y + " " + z1 + " " + x2 + " " + Math.min(y + layers - 1, y2) + " " + z2 + " " + block);
+			int top = Math.min(y + layers - 1, y2);
+			Builder.cmd(l, at, "fill " + x1 + " " + y + " " + z1 + " " + x2 + " " + top + " " + z2 + " " + block,
+					(int) (area * (top - y + 1)));
 		}
+	}
+
+	private static void set(ServerLevel l, Vec3 at, int x, int y, int z, String block) {
+		Builder.cmd(l, at, "setblock " + x + " " + y + " " + z + " " + block, 1);
 	}
 
 	/** Узлы лабиринта по спирали от центра (порядок прохода). Возвращает пары {gx, gz}. */
@@ -166,6 +203,10 @@ final class Cave {
 				Math.max(x1, x2) + halfW, y0 + h, Math.max(z1, z2) + halfW, "minecraft:air");
 	}
 
+	private static final String[] ORES = {"deepslate_coal_ore", "deepslate_coal_ore", "deepslate_coal_ore", "deepslate_iron_ore",
+			"deepslate_iron_ore", "deepslate_iron_ore", "deepslate_copper_ore", "deepslate_copper_ore", "deepslate_gold_ore",
+			"deepslate_redstone_ore", "deepslate_redstone_ore", "deepslate_lapis_ore", "deepslate_diamond_ore"};
+
 	private static void doBuild(ServerLevel l, int ex, int ez, int y0, int sy) {
 		Vec3 at = new Vec3(ex, sy, ez);
 		// 1) сплошная плита камня: закрывает чужие пещеры, воду и лаву
@@ -200,11 +241,26 @@ final class Cave {
 			}
 		}
 		// паутина в углах
-		for (int k = 0; k < 40; k++) {
+		for (int k = 0; k < 30; k++) {
 			int[] n = path.get(rnd.nextInt(path.size()));
-			int wx = nodeX(ex, n[0]) + (rnd.nextBoolean() ? 2 : -2);
-			int wz = nodeZ(ez, n[1]) + (rnd.nextBoolean() ? 2 : -2);
-			Util.run(l, at, "setblock " + wx + " " + (y0 + 3) + " " + wz + " minecraft:cobweb");
+			set(l, at, nodeX(ex, n[0]) + (rnd.nextBoolean() ? 2 : -2), y0 + 3, nodeZ(ez, n[1]) + (rnd.nextBoolean() ? 2 : -2), "minecraft:cobweb");
+		}
+		// руды в стенах коридоров (уголь, железо, медь, золото, редстоун, лазурит, изредка алмазы)
+		for (int i = 0; i + 1 < path.size(); i++) {
+			int[] a = path.get(i);
+			int[] b = path.get(i + 1);
+			int ax = nodeX(ex, a[0]);
+			int az = nodeZ(ez, a[1]);
+			int bx = nodeX(ex, b[0]);
+			int bz = nodeZ(ez, b[1]);
+			int count = rnd.nextDouble() < 0.5 ? 2 : 1;
+			for (int c = 0; c < count; c++) {
+				int along = 4 + rnd.nextInt(STEP - 7);
+				int side = rnd.nextBoolean() ? 2 : -2;
+				int ox = ax == bx ? ax + side : ax + Integer.signum(bx - ax) * along;
+				int oz = az == bz ? az + side : az + Integer.signum(bz - az) * along;
+				set(l, at, ox, y0 + 1 + rnd.nextInt(3), oz, "minecraft:" + ORES[rnd.nextInt(ORES.length)]);
+			}
 		}
 
 		// 4) три зала с Глазами: на 17-м, 33-м и 49-м узле пути
@@ -214,18 +270,20 @@ final class Cave {
 			int nz = nodeZ(ez, n[1]);
 			fill(l, at, nx - 6, y0 + 1, nz - 6, nx + 6, y0 + 5, nz + 6, "minecraft:air");
 			fill(l, at, nx - 6, y0, nz - 6, nx + 6, y0, nz + 6, "minecraft:polished_blackstone_bricks");
-			Util.run(l, at, "setblock " + nx + " " + (y0 + 1) + " " + nz + " minecraft:chiseled_deepslate");
+			set(l, at, nx, y0 + 1, nz, "minecraft:chiseled_deepslate");
 			for (int dx = -5; dx <= 5; dx += 10) {
 				for (int dz = -5; dz <= 5; dz += 10) {
 					fill(l, at, nx + dx, y0 + 1, nz + dz, nx + dx, y0 + 4, nz + dz, "minecraft:polished_blackstone_bricks");
-					Util.run(l, at, "setblock " + (nx + dx) + " " + (y0 + 5) + " " + (nz + dz) + " minecraft:wither_skeleton_skull");
+					set(l, at, nx + dx, y0 + 5, nz + dz, "minecraft:wither_skeleton_skull");
 				}
 			}
 			Quest.eyeX[k] = nx;
 			Quest.eyeY[k] = y0 + 1;
 			Quest.eyeZ[k] = nz;
 			if (!Quest.eyeDone[k]) {
-				spawnEye(l, k, nx, y0 + 1, nz);
+				final int kk = k;
+				final int fy = y0 + 1;
+				Builder.then(() -> spawnEye(l, kk, nx, fy, nz));
 			}
 		}
 	}

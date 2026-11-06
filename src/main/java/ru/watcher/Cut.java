@@ -72,6 +72,7 @@ final class Cut {
 		Util.runAs(p, "effect give @s minecraft:blindness 12 0 true");
 		c.freezeEffects();
 		if (toField) {
+			Field.chooseIfNeeded(p);
 			World.setDay(c.level, day);
 			Field.ensure(c.level, () -> {
 				if (c.ended) {
@@ -103,13 +104,15 @@ final class Cut {
 				+ Util.n(Field.CAM_YAW) + " " + Util.n(Field.CAM_PITCH));
 	}
 
+	/** Раз в 2 секунды: если игрока сдвинули, вернуть на место (вращение не трогаем, камера свободна). */
 	private void lockLoop() {
 		if (ended || !toField) {
 			return;
 		}
-		Util.runAs(p, "tp @s " + Util.n(Field.CAM.x) + " " + Util.n(Field.CAM.y) + " " + Util.n(Field.CAM.z) + " "
-				+ Util.n(Field.CAM_YAW) + " " + Util.n(Field.CAM_PITCH));
-		Util.later(3, this::lockLoop);
+		if (p.position().distanceToSqr(Field.CAM) > 4.0) {
+			Util.runAs(p, "tp @s " + Util.n(Field.CAM.x) + " " + Util.n(Field.CAM.y) + " " + Util.n(Field.CAM.z));
+		}
+		Util.later(40, this::lockLoop);
 	}
 
 	// ====== Помощники сценариев ======
@@ -179,19 +182,60 @@ final class Cut {
 		}
 	}
 
-	/** После аварийного выхода из игры посреди сценки: вернуть игрока на место и снять эффекты. */
-	static void recover(ServerPlayer p) {
-		if (!Quest.cutActive || active(p)) {
-			return;
+	/** Прервать сценку игрока без возврата (команда reset): убрать актёров и снять эффекты. */
+	static void abort(ServerPlayer p) {
+		Cut c = ACTIVE.remove(p.getUUID());
+		if (c != null) {
+			c.ended = true;
+			for (UUID a : c.actors) {
+				Actors.kill(c.level, a);
+			}
 		}
+		clearEffects(p);
+		Quest.cutActive = false;
+	}
+
+	private static void clearEffects(ServerPlayer p) {
 		for (String e : new String[] {"slowness", "jump_boost", "resistance", "invisibility", "night_vision", "blindness"}) {
 			Util.runAs(p, "effect clear @s minecraft:" + e);
 		}
-		if (p.getY() > 150 && Math.abs(p.getX() - Field.CX) < 80 && Math.abs(p.getZ() - Field.CZ) < 80 && Quest.phase < 3) {
-			Util.runAs(p, "tp @s " + Util.n(Quest.retX) + " " + Util.n(Quest.retY) + " " + Util.n(Quest.retZ) + " "
-					+ Util.n(Quest.retYaw) + " " + Util.n(Quest.retPitch));
+	}
+
+	/**
+	 * После входа в игру: если игрок остался на небесном поле (вылетел во время финала или сценки) или с зависшими
+	 * эффектами сценки, вернуть его на землю. Во время боя (фаза 3) поле это нормально, там он остаётся.
+	 */
+	static void recover(ServerPlayer p) {
+		if (active(p)) {
+			return;
 		}
+		if (Quest.cutActive) {
+			clearEffects(p);
+			Quest.cutActive = false;
+		}
+		if (p.getY() < 150 || Quest.phase == 3) {
+			return;
+		}
+		boolean inField = Math.abs(p.getX() - Field.CX) < 90 && Math.abs(p.getZ() - Field.CZ) < 90;
+		boolean legacy = Math.abs(p.getX() - 1200) < 90 && Math.abs(p.getZ() - 1200) < 90;
+		if (!inField && !legacy) {
+			return;
+		}
+		clearEffects(p);
+		double x = 0.5;
+		double y = 100;
+		double z = 0.5;
+		if (Quest.caveBuilt && Quest.caveSurface > 0) {
+			x = Quest.exX + 3.5;
+			y = Quest.caveSurface + 2;
+			z = Quest.exZ + 3.5;
+		} else if (Quest.retY > 0 && Quest.retY < 150) {
+			x = Quest.retX;
+			y = Quest.retY;
+			z = Quest.retZ;
+		}
+		Util.runAs(p, "tp @s " + Util.n(x) + " " + Util.n(y) + " " + Util.n(z));
+		Util.runAs(p, "effect give @s minecraft:slow_falling 30 0 true");
 		World.setDay((ServerLevel) p.level(), false);
-		Quest.cutActive = false;
 	}
 }

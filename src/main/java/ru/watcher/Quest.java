@@ -28,6 +28,11 @@ final class Quest {
 	static boolean exSet = false;
 	static boolean caveBuilt = false;
 	static boolean fieldBuilt = false;
+	static boolean fieldSet = false;
+	static int fieldX = 0;
+	static int fieldZ = 0;
+	/** Версия поля: 1 было над (1200, 1200), 2 лёгкое у старта. */
+	static int fieldVer = 2;
 	static boolean flash1 = false;
 	static boolean flash2 = false;
 	static boolean scene3Done = false;
@@ -106,6 +111,13 @@ final class Quest {
 		exSet = b(p, "exSet");
 		caveBuilt = b(p, "caveBuilt");
 		fieldBuilt = b(p, "fieldBuilt");
+		fieldSet = b(p, "fieldSet");
+		fieldX = i(p, "fieldX", 0);
+		fieldZ = i(p, "fieldZ", 0);
+		if (i(p, "fieldVer", 1) < 2) {            // старое тяжёлое поле не используем
+			fieldBuilt = false;
+			fieldSet = false;
+		}
 		flash1 = b(p, "flash1");
 		flash2 = b(p, "flash2");
 		scene3Done = b(p, "scene3Done");
@@ -137,6 +149,10 @@ final class Quest {
 		p.setProperty("exSet", String.valueOf(exSet));
 		p.setProperty("caveBuilt", String.valueOf(caveBuilt));
 		p.setProperty("fieldBuilt", String.valueOf(fieldBuilt));
+		p.setProperty("fieldSet", String.valueOf(fieldSet));
+		p.setProperty("fieldX", String.valueOf(fieldX));
+		p.setProperty("fieldZ", String.valueOf(fieldZ));
+		p.setProperty("fieldVer", String.valueOf(fieldVer));
 		p.setProperty("flash1", String.valueOf(flash1));
 		p.setProperty("flash2", String.valueOf(flash2));
 		p.setProperty("scene3Done", String.valueOf(scene3Done));
@@ -206,17 +222,6 @@ final class Quest {
 		}
 	}
 
-	// ====== Вход в пещеру ======
-
-	static void pickEntrance(ServerPlayer p) {
-		double a = Util.randD(0, Math.PI * 2);
-		exX = (int) Math.floor(p.getX() + Math.cos(a) * 220);
-		exZ = (int) Math.floor(p.getZ() + Math.sin(a) * 220);
-		exSet = true;
-		caveBuilt = false;
-		save(((ServerLevel) p.level()).getServer());
-	}
-
 	// ====== Главный цикл сюжета (раз в 5 тиков для игрока) ======
 
 	static void tick(MinecraftServer server, ServerPlayer p, ServerLevel level) {
@@ -228,6 +233,13 @@ final class Quest {
 			if (!World.dayScene) {
 				World.setDay(level, true);          // первая минута: обычный день
 			}
+			if (introTicks == 100) {
+				Field.chooseIfNeeded(p);
+				Field.ensure(level, null);          // поле строится заранее, понемногу
+			}
+			if (introTicks == 400) {
+				Cave.prebuild(p, level);            // пещера тоже
+			}
 			if (introTicks == INTRO_TICKS - 100) {
 				Util.bar(p, "§8Клонит в сон...");
 			}
@@ -236,9 +248,6 @@ final class Quest {
 			}
 			if (Scenes.play(p, "0", false, () -> {
 				phase = 1;
-				if (!exSet) {
-					pickEntrance(p);
-				}
 				save(server);
 			})) {
 				phase = -1;           // пролог идёт; после него станет 1
@@ -256,11 +265,14 @@ final class Quest {
 			}
 		}
 		if (phase == 1) {
-			if (!exSet) {
-				pickEntrance(p);
+			if (!exSet || !caveBuilt) {
+				Cave.prebuild(p, level);
+			}
+			Field.chooseIfNeeded(p);
+			if (!fieldBuilt) {
+				Field.ensure(level, null);
 			}
 			Cave.guidance(p, level);
-			Cave.maybeBuild(p, level);
 			if (!flash1 && playTicks >= 20L * 60 * 7 && !Cave.inCave(p)) {
 				flash1 = true;
 				Scenes.play(p, "1", true, () -> save(server));

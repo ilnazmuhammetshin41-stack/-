@@ -2,7 +2,8 @@
  "voice.s0_01": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s0_01"
+    "name": "thewatcher:voice/s0_01",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -10,7 +11,8 @@
  "voice.s0_02": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s0_02"
+    "name": "thewatcher:voice/s0_02",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -18,7 +20,8 @@
  "voice.s0_laugh": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s0_laugh"
+    "name": "thewatcher:voice/s0_laugh",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -26,7 +29,8 @@
  "voice.s1_01": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s1_01"
+    "name": "thewatcher:voice/s1_01",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -34,7 +38,8 @@
  "voice.s1_02": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s1_02"
+    "name": "thewatcher:voice/s1_02",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -42,7 +47,8 @@
  "voice.s1_03": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s1_03"
+    "name": "thewatcher:voice/s1_03",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -50,7 +56,8 @@
  "voice.s1_04": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s1_04"
+    "name": "thewatcher:voice/s1_04",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -58,7 +65,8 @@
  "voice.s2_01": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s2_01"
+    "name": "thewatcher:voice/s2_01",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -66,7 +74,8 @@
  "voice.s2_02": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s2_02"
+    "name": "thewatcher:voice/s2_02",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -74,7 +83,8 @@
  "voice.s2_03": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s2_03"
+    "name": "thewatcher:voice/s2_03",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -82,7 +92,8 @@
  "voice.s2_04": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s2_04"
+    "name": "thewatcher:voice/s2_04",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -90,7 +101,8 @@
  "voice.s2_05": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s2_05"
+    "name": "thewatcher:voice/s2_05",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -98,7 +110,8 @@
  "voice.s2_06": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s2_06"
+    "name": "thewatcher:voice/s2_06",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -106,7 +119,8 @@
  "voice.s2_07": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s2_07"
+    "name": "thewatcher:voice/s2_07",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -114,7 +128,8 @@
  "voice.s3_01": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s3_01"
+    "name": "thewatcher:voice/s3_01",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -122,7 +137,8 @@
  "voice.s3_02": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s3_02"
+    "name": "thewatcher:voice/s3_02",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -130,7 +146,8 @@
  "voice.s3_03": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s3_03"
+    "name": "thewatcher:voice/s3_03",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -138,7 +155,8 @@
  "voice.s3_04": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s3_04"
+    "name": "thewatcher:voice/s3_04",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -146,7 +164,8 @@
  "voice.s3_05": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s3_05"
+    "name": "thewatcher:voice/s3_05",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -154,7 +173,8 @@
  "voice.s3_06": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s3_06"
+    "name": "thewatcher:voice/s3_06",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -162,7 +182,8 @@
  "voice.s3_07": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s3_07"
+    "name": "thewatcher:voice/s3_07",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -170,7 +191,8 @@
  "voice.s3_08": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s3_08"
+    "name": "thewatcher:voice/s3_08",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -178,7 +200,8 @@
  "voice.s4_01": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s4_01"
+    "name": "thewatcher:voice/s4_01",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -186,7 +209,8 @@
  "voice.s4_02": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s4_02"
+    "name": "thewatcher:voice/s4_02",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -194,7 +218,8 @@
  "voice.s4_03": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s4_03"
+    "name": "thewatcher:voice/s4_03",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -202,7 +227,8 @@
  "voice.s4_04": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s4_04"
+    "name": "thewatcher:voice/s4_04",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -210,7 +236,8 @@
  "voice.s5_01": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s5_01"
+    "name": "thewatcher:voice/s5_01",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -218,7 +245,8 @@
  "voice.s5_02": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s5_02"
+    "name": "thewatcher:voice/s5_02",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -226,7 +254,8 @@
  "voice.s6_01": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s6_01"
+    "name": "thewatcher:voice/s6_01",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -234,7 +263,8 @@
  "voice.s6_02": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s6_02"
+    "name": "thewatcher:voice/s6_02",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -242,7 +272,8 @@
  "voice.s6_03": {
   "sounds": [
    {
-    "name": "thewatcher:voice/s6_03"
+    "name": "thewatcher:voice/s6_03",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -250,7 +281,8 @@
  "voice.f_01": {
   "sounds": [
    {
-    "name": "thewatcher:voice/f_01"
+    "name": "thewatcher:voice/f_01",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -258,7 +290,8 @@
  "voice.f_02": {
   "sounds": [
    {
-    "name": "thewatcher:voice/f_02"
+    "name": "thewatcher:voice/f_02",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -266,7 +299,8 @@
  "voice.f_03": {
   "sounds": [
    {
-    "name": "thewatcher:voice/f_03"
+    "name": "thewatcher:voice/f_03",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -274,7 +308,8 @@
  "voice.f_04": {
   "sounds": [
    {
-    "name": "thewatcher:voice/f_04"
+    "name": "thewatcher:voice/f_04",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -282,7 +317,8 @@
  "voice.f_a": {
   "sounds": [
    {
-    "name": "thewatcher:voice/f_a"
+    "name": "thewatcher:voice/f_a",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -290,7 +326,8 @@
  "voice.f_b": {
   "sounds": [
    {
-    "name": "thewatcher:voice/f_b"
+    "name": "thewatcher:voice/f_b",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -298,7 +335,8 @@
  "voice.w_01": {
   "sounds": [
    {
-    "name": "thewatcher:voice/w_01"
+    "name": "thewatcher:voice/w_01",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -306,7 +344,8 @@
  "voice.w_02": {
   "sounds": [
    {
-    "name": "thewatcher:voice/w_02"
+    "name": "thewatcher:voice/w_02",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -314,7 +353,8 @@
  "voice.w_03": {
   "sounds": [
    {
-    "name": "thewatcher:voice/w_03"
+    "name": "thewatcher:voice/w_03",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -322,7 +362,8 @@
  "voice.w_04": {
   "sounds": [
    {
-    "name": "thewatcher:voice/w_04"
+    "name": "thewatcher:voice/w_04",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -330,7 +371,8 @@
  "voice.w_05": {
   "sounds": [
    {
-    "name": "thewatcher:voice/w_05"
+    "name": "thewatcher:voice/w_05",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -338,7 +380,8 @@
  "voice.w_06": {
   "sounds": [
    {
-    "name": "thewatcher:voice/w_06"
+    "name": "thewatcher:voice/w_06",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -346,7 +389,8 @@
  "voice.n_01": {
   "sounds": [
    {
-    "name": "thewatcher:voice/n_01"
+    "name": "thewatcher:voice/n_01",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -354,7 +398,8 @@
  "voice.n_02": {
   "sounds": [
    {
-    "name": "thewatcher:voice/n_02"
+    "name": "thewatcher:voice/n_02",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -362,7 +407,8 @@
  "voice.n_03": {
   "sounds": [
    {
-    "name": "thewatcher:voice/n_03"
+    "name": "thewatcher:voice/n_03",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -370,7 +416,8 @@
  "voice.no_die": {
   "sounds": [
    {
-    "name": "thewatcher:voice/no_die"
+    "name": "thewatcher:voice/no_die",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.voice"
@@ -378,7 +425,8 @@
  "fx.breath": {
   "sounds": [
    {
-    "name": "thewatcher:fx/breath"
+    "name": "thewatcher:fx/breath",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.fx"
@@ -386,7 +434,8 @@
  "fx.cough": {
   "sounds": [
    {
-    "name": "thewatcher:fx/cough"
+    "name": "thewatcher:fx/cough",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.fx"
@@ -394,7 +443,8 @@
  "fx.hum": {
   "sounds": [
    {
-    "name": "thewatcher:fx/hum"
+    "name": "thewatcher:fx/hum",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.fx"
@@ -402,7 +452,8 @@
  "fx.phone": {
   "sounds": [
    {
-    "name": "thewatcher:fx/phone"
+    "name": "thewatcher:fx/phone",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.fx"
@@ -410,7 +461,8 @@
  "fx.rasp": {
   "sounds": [
    {
-    "name": "thewatcher:fx/rasp"
+    "name": "thewatcher:fx/rasp",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.fx"
@@ -418,7 +470,8 @@
  "fx.roar": {
   "sounds": [
    {
-    "name": "thewatcher:fx/roar"
+    "name": "thewatcher:fx/roar",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.fx"
@@ -426,7 +479,8 @@
  "fx.scream_face": {
   "sounds": [
    {
-    "name": "thewatcher:fx/scream_face"
+    "name": "thewatcher:fx/scream_face",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.fx"
@@ -434,7 +488,8 @@
  "fx.scream_loxbster": {
   "sounds": [
    {
-    "name": "thewatcher:fx/scream_loxbster"
+    "name": "thewatcher:fx/scream_loxbster",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.fx"
@@ -442,7 +497,8 @@
  "fx.scream_madjkl": {
   "sounds": [
    {
-    "name": "thewatcher:fx/scream_madjkl"
+    "name": "thewatcher:fx/scream_madjkl",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.fx"
@@ -450,16 +506,8 @@
  "fx.scream_shipovnik": {
   "sounds": [
    {
-    "name": "thewatcher:fx/scream_shipovnik"
-   }
-  ],
-  "subtitle": "thewatcher.fx"
- },
- "fx.ending_thanks": {
-  "sounds": [
-   {
-    "name": "thewatcher:fx/ending_thanks",
-    "stream": true
+    "name": "thewatcher:fx/scream_shipovnik",
+    "preload": true
    }
   ],
   "subtitle": "thewatcher.fx"

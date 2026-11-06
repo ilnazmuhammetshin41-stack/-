@@ -160,6 +160,7 @@ final class Selftest {
 		check("подсказки сцен", Cmds.OPTIONS.get("scene").contains("final") && Cmds.OPTIONS.get("voice").contains("S3_01"));
 		check("/watcher scene 1 разбирается без ошибок", d.parse("watcher scene 1", s.createCommandSourceStack()).getReader().canRead() == false);
 		check("первая минута: день", Quest.INTRO_TICKS == 1200);
+		check("команда /coords есть", d.getRoot().getChild("coords") != null);
 
 		// ненастоящий игрок
 		FakePlayer fp = FakePlayer.get(level);
@@ -168,6 +169,7 @@ final class Selftest {
 		Quest.phase = 1;
 
 		// Шаг 1: поле
+		Field.chooseIfNeeded(fp);
 		boolean[] fieldOk = {false};
 		Field.ensure(level, () -> fieldOk[0] = true);
 		waitFor("поле построено", () -> fieldOk[0], 6000, () -> afterField(level, fp));
@@ -176,12 +178,13 @@ final class Selftest {
 	// ====== Шаг 1: поле построено ======
 
 	private static void afterField(ServerLevel level, FakePlayer fp) {
-		check("пшеница на поле", level.getBlockState(new BlockPos(Field.CX + 5, 200, Field.CZ + 10)).is(Blocks.WHEAT));
-		check("пшеница у края", level.getBlockState(new BlockPos(Field.CX - 40, 200, Field.CZ + 30)).is(Blocks.WHEAT));
-		check("барьер под ногами Пугала", level.getBlockState(new BlockPos(Field.CX, 201, Field.CZ)).is(Blocks.BARRIER));
-		check("дом деревни", level.getBlockState(new BlockPos(Field.CX - 30, 202, Field.CZ - 38)).is(Blocks.OAK_PLANKS));
-		check("лес справа", level.getBlockState(new BlockPos(Field.CX + 44, 205, Field.CZ)).is(Blocks.SPRUCE_LEAVES));
-		check("тропа в лес свободна", level.getBlockState(new BlockPos(Field.CX + 40, 200, (int) Field.FOREST_MOUTH.z)).isAir());
+		check("пшеница на поле", level.getBlockState(new BlockPos(Field.CX + 5, Field.WY, Field.CZ + 10)).is(Blocks.WHEAT));
+		check("пшеница у края", level.getBlockState(new BlockPos(Field.CX - 30, Field.WY, Field.CZ + 25)).is(Blocks.WHEAT));
+		check("барьер под ногами Пугала", level.getBlockState(new BlockPos(Field.CX, Field.WY + 1, Field.CZ)).is(Blocks.BARRIER));
+		check("дом деревни", level.getBlockState(new BlockPos(Field.CX - 27, Field.WY + 2, Field.CZ - 31)).is(Blocks.OAK_PLANKS));
+		check("лес справа", level.getBlockState(new BlockPos(Field.CX + 35, Field.WY + 5, Field.CZ)).is(Blocks.SPRUCE_LEAVES));
+		check("тропа в лес свободна", level.getBlockState(new BlockPos(Field.CX + 34, Field.WY, Field.CZ - 29)).isAir());
+		check("очередь построек пуста", !Builder.busy());
 		Util.LOGGER.info("SELFTEST: поле готово, ошибок команд пока {}", Util.failures);
 
 		// Шаг 2: пещера рядом с (0,0)
@@ -206,6 +209,8 @@ final class Selftest {
 		check("шахта свободна", level.getBlockState(new BlockPos(Quest.exX, y0 + 3, Quest.exZ)).isAir());
 		check("плита вокруг коридоров", level.getBlockState(new BlockPos(Quest.exX + 49, y0 + 2, Quest.exZ + 49)).is(Blocks.DEEPSLATE));
 		check("путь лабиринта из 49 узлов", Cave.spiral().size() == 49);
+		check("координаты входа показываются", Cave.coords(true).contains("Вход в Нору") && Cave.coords(true).contains("Глазом 1"));
+		check("руды в стенах пещеры", ores(level, Quest.exX, Quest.caveY, Quest.exZ) > 0);
 		check("три зала с Глазами", Quest.eyeX[0] != 0 && Quest.eyeX[1] != 0 && Quest.eyeX[2] != 0);
 		check("алтарь в зале", level.getBlockState(new BlockPos(Quest.eyeX[0], Quest.eyeY[0], Quest.eyeZ[0])).is(Blocks.CHISELED_DEEPSLATE));
 		check("в зале есть воздух", level.getBlockState(new BlockPos(Quest.eyeX[1] + 3, Quest.eyeY[1] + 1, Quest.eyeZ[1] + 3)).isAir());
@@ -215,7 +220,6 @@ final class Selftest {
 		check("давление растёт", Cave.pressure(20 * 60 * 15) > 0.3 && Cave.pressure(20 * 60 * 15) < 0.7);
 		Util.LOGGER.info("SELFTEST: пещера готова, ошибок команд пока {}", Util.failures);
 
-		fp.setPos(Field.CX + 0.5, 130, Field.CZ + 0.5);   // на время сцен игрок «где-то»
 		fp.setPos(0.5, 130, 0.5);
 		Util.later(5, () -> scene(level, fp, 0));
 	}
@@ -322,6 +326,22 @@ final class Selftest {
 				Util.later(400, Selftest::afterAll);
 			});
 		});
+	}
+
+	/** Сколько рудных блоков в стенах коридоров вокруг входа (проверка, что руды появились). */
+	private static int ores(ServerLevel level, int ex, int y0, int ez) {
+		int n = 0;
+		for (int x = ex - 50; x <= ex + 50; x++) {
+			for (int z = ez - 50; z <= ez + 50; z++) {
+				for (int y = y0 + 1; y <= y0 + 3; y++) {
+					String id = level.getBlockState(new BlockPos(x, y, z)).getBlock().toString();
+					if (id.contains("_ore")) {
+						n++;
+					}
+				}
+			}
+		}
+		return n;
 	}
 
 	private static void afterAll() {

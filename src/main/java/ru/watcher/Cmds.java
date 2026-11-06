@@ -27,7 +27,7 @@ final class Cmds {
 
 	/** Команды, которые доступны отдельно, сразу после слэша. */
 	static final String[] TOP = {"scene", "scare", "whisper", "voice", "fx", "event", "cave", "eye", "boss", "ending", "die",
-			"all", "stage", "heart", "figure"};
+			"all", "stage", "heart", "figure", "coords"};
 
 	/** Всё, что понимает /watcher. */
 	static final List<String> EVERYTHING = new ArrayList<>(List.of(TOP));
@@ -50,6 +50,7 @@ final class Cmds {
 		OPTIONS.put("event", events);
 		OPTIONS.put("cave", List.of("build", "tp", "start", "pressure", "status"));
 		OPTIONS.put("eye", List.of("1", "2", "3"));
+		OPTIONS.put("coords", List.of("eyes"));
 		OPTIONS.put("stage", List.of("0", "1", "2", "3"));
 		OPTIONS.put("heart", List.of("0.3", "0.6", "0.9", "1"));
 		OPTIONS.put("phase", List.of("0", "1", "2", "3", "4"));
