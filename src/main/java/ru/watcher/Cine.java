@@ -119,7 +119,18 @@ final class Cine {
 	private static void attach(Shot s) {
 		Entity cam = s.level.getEntity(s.cam);
 		if (cam != null && s.p.getCamera() != cam) {
-			s.p.setCamera(cam);
+			camera(s.p, cam);
+		}
+	}
+
+	/** Сменить камеру игрока (у ненастоящего игрока автотеста камеры нет: там это пропускается). */
+	private static void camera(ServerPlayer p, Entity e) {
+		try {
+			p.setCamera(e);
+		} catch (RuntimeException ex) {
+			if (!(p instanceof net.fabricmc.fabric.api.entity.FakePlayer)) {
+				Util.LOGGER.warn("[watcher] не удалось сменить камеру: {}", ex.toString());
+			}
 		}
 	}
 
@@ -180,7 +191,7 @@ final class Cine {
 		s.done = true;
 		ACTIVE.remove(s.p.getUUID());
 		ServerPlayer p = s.p;
-		p.setCamera(p);
+		camera(p, p);
 		p.setGameMode(s.wasCreative ? GameType.CREATIVE : GameType.SURVIVAL);
 		Vec3 to = s.endAt != null ? s.endAt : s.ret;
 		float yaw = s.endAt != null ? s.endYaw : s.retYaw;
@@ -212,7 +223,7 @@ final class Cine {
 	private static void finishSilently(Shot s) {
 		s.done = true;
 		ACTIVE.remove(s.p.getUUID());
-		s.p.setCamera(s.p);
+		camera(s.p, s.p);
 		s.p.setGameMode(s.wasCreative ? GameType.CREATIVE : GameType.SURVIVAL);
 		Util.tryRun(s.level, s.ret, "kill " + s.cam);
 		Overlay.reset(s.p);
@@ -225,7 +236,7 @@ final class Cine {
 			return;
 		}
 		if (Story.cine || p.isSpectator()) {
-			p.setCamera(p);
+			camera(p, p);
 			p.setGameMode(GameType.SURVIVAL);
 			if (Story.cine && Story.retY != 0) {
 				Util.runAs(p, "tp @s " + Util.n(Story.retX) + " " + Util.n(Story.retY) + " " + Util.n(Story.retZ));

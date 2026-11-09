@@ -890,7 +890,7 @@ final class Ch1 {
 		double h = Math.hypot(d.x, d.z);
 		if (h < 1.4) {
 			Voice.fx(p, "roar", 1.0, 0.8);
-			Util.runAs(p, "damage @s 8 minecraft:generic");
+			Util.tryAs(p, "damage @s 8 minecraft:generic");
 			Util.runAs(p, "effect give @s minecraft:darkness 3 0 true");
 			Vec3 door = v(Set1.BX0 - 1.5, 1, 22.5);
 			Util.runAs(p, "tp @s " + Util.n(door.x) + " " + Util.n(door.y) + " " + Util.n(door.z) + " -90 0");
