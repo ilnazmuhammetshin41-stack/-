@@ -138,6 +138,7 @@ final class Selftest {
 
 	private static void start(MinecraftServer s) {
 		level = s.overworld();
+		Util.tryRun(level, Vec3.ZERO, "tick rate 1000");
 		for (String sk : new String[] {"luna", "reaper"}) {
 			check("скин " + sk, exists("/assets/thewatcher/textures/entity/" + sk + ".png"));
 		}
