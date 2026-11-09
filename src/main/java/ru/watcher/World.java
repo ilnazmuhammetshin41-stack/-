@@ -10,13 +10,14 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 
-/** Правила мира: всегда ночь, злые мобы только пугают, до боя с Пугалом умереть нельзя. */
+/** Правила мира главы: ночь, свои мобы не появляются, вещи не теряются, бьют только враги истории. */
 final class World {
 
 	private World() {}
 
-	/** true, пока идёт дневная сцена (тогда день, иначе всегда ночь). */
+	/** true, пока идёт дневное воспоминание. */
 	static boolean dayScene = false;
+	private static long lastWardMsg = 0;
 
 	static void register() {
 		ServerLivingEntityEvents.ALLOW_DAMAGE.register(World::allowDamage);
@@ -24,23 +25,26 @@ final class World {
 
 	/** false отменяет урон. */
 	static boolean allowDamage(LivingEntity entity, DamageSource source, float amount) {
-		if (entity.entityTags().contains(Figure.TAG) || entity.entityTags().contains("watcher_actor")) {
-			return false;          // Пугало, которое ходит за игроком, и актёры сценок бессмертны (убить можно только командой)
+		java.util.Set<String> tags = entity.entityTags();
+		if (tags.contains("wt_actor") || tags.contains("wt_garden") || tags.contains("wt_prop")) {
+			return false;              // актёры, призраки и реквизит бессмертны
+		}
+		Entity attacker = source.getEntity();
+		if (tags.contains("wt_boss") && attacker instanceof ServerPlayer sp && !Ch1.has(sp, "ward")) {
+			if (Util.now - lastWardMsg > 60) {
+				lastWardMsg = Util.now;
+				Util.bar(sp, "§cБез соломенного оберега Жнеца не ранить");
+			}
+			return false;
 		}
 		if (!(entity instanceof ServerPlayer p)) {
 			return true;
 		}
-		if (Cut.active(p)) {
+		if (Cine.active(p)) {
 			return false;
 		}
-		Entity attacker = source.getEntity();
-		if (attacker instanceof Mob && Quest.phase != 3 && !attacker.entityTags().contains("watcher_boss")) {
-			return false;      // обычные злые мобы только пугают (в бою с Пугалом они бьют по-настоящему)
-		}
-		if (Quest.deathProtected(p) && p.getHealth() - amount <= 0.0F) {
-			p.setHealth(1.0F);   // полсердца, но живой
-			Quest.onNearDeath(p);
-			return false;
+		if (attacker instanceof Mob && !attacker.entityTags().contains("wt_enemy")) {
+			return false;              // случайные мобы не бьют, только враги истории
 		}
 		return true;
 	}
@@ -49,15 +53,15 @@ final class World {
 	static void applyRules(MinecraftServer server) {
 		ServerLevel level = server.overworld();
 		Vec3 at = Vec3.ZERO;
-		if (!Util.tryRun(level, at, "gamerule advance_time false")) {
-			Util.tryRun(level, at, "gamerule doDaylightCycle false");
+		String[][] rules = {{"advance_time false", "doDaylightCycle false"}, {"mob_griefing false", "mobGriefing false"},
+				{"spawn_phantoms false", "doInsomnia false"}, {"spawn_mobs false", "doMobSpawning false"},
+				{"keep_inventory true", "keepInventory true"}, {"advance_weather false", "doWeatherCycle false"}};
+		for (String[] r : rules) {
+			if (!Util.tryRun(level, at, "gamerule " + r[0])) {
+				Util.tryRun(level, at, "gamerule " + r[1]);
+			}
 		}
-		if (!Util.tryRun(level, at, "gamerule mob_griefing false")) {
-			Util.tryRun(level, at, "gamerule mobGriefing false");
-		}
-		if (!Util.tryRun(level, at, "gamerule spawn_phantoms false")) {
-			Util.tryRun(level, at, "gamerule doInsomnia false");
-		}
+		Util.tryRun(level, at, "weather clear");
 		setDay(level, dayScene);
 	}
 

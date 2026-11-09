@@ -1,63 +1,20 @@
 package ru.watcher;
 
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 /** Скримеры: телефон с песней, фото на весь экран, Пугало в упор. И ловушка «не оборачивайся». */
 final class Scare {
 
-	private static final Map<UUID, ItemStack> SAVED_HEAD = new HashMap<>();
-	private static final Map<UUID, Long> UNTIL = new HashMap<>();
-
 	private Scare() {}
 
-	/**
-	 * Картинка на весь экран: на голову игрока на время надевается предмет с оверлеем камеры (как у тыквы), потом
-	 * прежний шлем возвращается. Картинки лежат в assets/thewatcher/textures/misc/NAME.png (16:9).
-	 */
+	/** Картинка на весь экран на ticks тиков (см. Overlay). */
 	static void overlay(ServerPlayer p, String name, int ticks) {
-		UUID id = p.getUUID();
-		if (!SAVED_HEAD.containsKey(id)) {
-			SAVED_HEAD.put(id, p.getItemBySlot(EquipmentSlot.HEAD).copy());
-		}
-		Util.runAs(p, "item replace entity @s armor.head with minecraft:paper[max_stack_size=1,"
-				+ "equippable={slot:\"head\",camera_overlay:\"thewatcher:misc/" + name + "\"}]");
-		long until = Util.now + ticks;
-		UNTIL.put(id, until);
-		Util.later(ticks, () -> {
-			if (UNTIL.getOrDefault(id, 0L) > until) {
-				return;                            // за это время включили новую картинку, её уберёт её же таймер
-			}
-			restore(p);
-		});
-	}
-
-	private static void restore(ServerPlayer p) {
-		UNTIL.remove(p.getUUID());
-		ItemStack prev = SAVED_HEAD.remove(p.getUUID());
-		if (prev != null) {
-			p.setItemSlot(EquipmentSlot.HEAD, prev);
-		}
-	}
-
-	/** Сервер останавливается или игра сбрасывается: вернуть шлемы, если картинка ещё на экране. */
-	static void restoreAll(MinecraftServer server) {
-		for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-			if (SAVED_HEAD.containsKey(p.getUUID())) {
-				restore(p);
-			}
-		}
-		SAVED_HEAD.clear();
-		UNTIL.clear();
+		Overlay.flash(p, name, ticks);
 	}
 
 	/** Розовый телефон резко на весь экран и очень громкая песня. */
@@ -107,7 +64,7 @@ final class Scare {
 		boolean[] done = {false};
 		for (int t = 20; t <= 260; t += 3) {
 			Util.later(t, () -> {
-				if (done[0] || !p.isAlive() || Cut.active(p)) {
+				if (done[0] || !p.isAlive() || Cine.active(p)) {
 					return;
 				}
 				Vec3 look = p.getLookAngle();

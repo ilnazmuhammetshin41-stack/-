@@ -25,8 +25,15 @@ final class TwitchChat implements WebSocket.Listener {
 
 	static final String URL = "wss://irc-ws.chat.twitch.tv:443";
 
-	/** user: логин (маленькими буквами); display: отображаемое имя; color: цвет ника 0xRRGGBB или -1. */
-	record ChatMessage(String user, String display, int color, String text) {}
+	/**
+	 * user: логин (маленькими буквами); display: отображаемое имя; color: цвет ника 0xRRGGBB или -1;
+	 * rewardId: id награды за баллы канала, если сообщение пришло вместе с покупкой (иначе пустая строка).
+	 */
+	record ChatMessage(String user, String display, int color, String text, String rewardId) {}
+
+	/** Писать служебные строки Twitch (не обычные сообщения) в config/thewatcher_twitch_raw.log, чтобы разбирать покупки. */
+	static volatile boolean rawLog = true;
+	private static final Object RAW_LOCK = new Object();
 
 	private static final Pattern PRIVMSG = Pattern.compile("^(?:@(\\S+) )?:([^!\\s]+)![^ ]+ PRIVMSG #\\S+ :(.*)$");
 
@@ -76,7 +83,7 @@ final class TwitchChat implements WebSocket.Listener {
 				color = -1;
 			}
 		}
-		return new ChatMessage(user, display.isBlank() ? user : display, color, m.group(3));
+		return new ChatMessage(user, display.isBlank() ? user : display, color, m.group(3), tag(tags, "custom-reward-id"));
 	}
 
 	private static String tag(String tags, String key) {
@@ -158,7 +165,7 @@ final class TwitchChat implements WebSocket.Listener {
 	@Override
 	public void onOpen(WebSocket ws) {
 		socket = ws;
-		ws.sendText("CAP REQ :twitch.tv/tags\r\n", true);
+		ws.sendText("CAP REQ :twitch.tv/tags twitch.tv/commands\r\n", true);
 		ws.sendText("PASS SCHMOOPIIE\r\n", true);
 		ws.sendText("NICK justinfan" + (10000 + ThreadLocalRandom.current().nextInt(80000)) + "\r\n", true);
 		ws.sendText("JOIN #" + channel + "\r\n", true);
@@ -207,9 +214,31 @@ final class TwitchChat implements WebSocket.Listener {
 			return;
 		}
 		ChatMessage m = parse(line);
+		if (m == null || !m.rewardId().isEmpty()) {
+			raw(line);
+		}
 		if (m != null) {
 			messages++;
 			sink.accept(m);
+		}
+	}
+
+	/** Записать строку в журнал (не больше ~1 МБ). */
+	static void raw(String line) {
+		if (!rawLog || line.startsWith("PING") || line.startsWith("PONG") || line.contains(" PONG ")) {
+			return;
+		}
+		synchronized (RAW_LOCK) {
+			try {
+				java.nio.file.Path f = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("thewatcher_twitch_raw.log");
+				if (java.nio.file.Files.exists(f) && java.nio.file.Files.size(f) > 1_000_000) {
+					return;
+				}
+				java.nio.file.Files.writeString(f, java.time.LocalDateTime.now().withNano(0) + " " + line + "\n",
+						java.nio.charset.StandardCharsets.UTF_8, java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+			} catch (Exception ignored) {
+				// журнал не обязателен
+			}
 		}
 	}
 

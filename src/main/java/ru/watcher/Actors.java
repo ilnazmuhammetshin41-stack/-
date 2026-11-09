@@ -61,6 +61,88 @@ final class Actors {
 		return id;
 	}
 
+	/** Сколько раз призрак получился манекеном со скином, а сколько раз запасным жителем (для автотеста). */
+	static int ghostsMannequin = 0;
+	static int ghostsFallback = 0;
+
+	/**
+	 * Призрак со своим скином (манекен с текстурой из мода: textures/entity/SKIN.png), светится голубым.
+	 * Если в этой версии манекен не создаётся, вместо него появится житель-актёр.
+	 */
+	static UUID ghost(ServerLevel l, Vec3 at, String skin, String tag, float yaw) {
+		UUID id = UUID.randomUUID();
+		String model = skin.equals("luna") ? "slim" : "wide";
+		Util.tryRun(l, at, "team add wt_ghost");
+		Util.tryRun(l, at, "team modify wt_ghost color aqua");
+		Util.tryRun(l, at, "team modify wt_ghost seeFriendlyInvisibles false");
+		boolean ok = Util.tryRun(l, at, "summon mannequin " + Util.n(at.x) + " " + Util.n(at.y) + " " + Util.n(at.z)
+				+ " {UUID:" + Util.uuidNbt(id) + ",profile:{texture:\"thewatcher:entity/" + skin + "\",model:\"" + model + "\"},"
+				+ "hide_description:1b,immovable:1b,Invulnerable:1b,Silent:1b,PersistenceRequired:1b,"
+				+ (skin.equals("luna") ? "Glowing:1b," : "") + "Rotation:[" + Util.n(yaw) + "f,0f],"
+				+ "Tags:[\"wt_actor\",\"wt_step\",\"" + tag + "\"]}");
+		if (ok && l.getEntity(id) != null) {
+			ghostsMannequin++;
+		} else {
+			ghostsFallback++;
+			Util.run(l, at, "summon villager " + Util.n(at.x) + " " + Util.n(at.y) + " " + Util.n(at.z)
+					+ " {UUID:" + Util.uuidNbt(id) + ",NoAI:1b,Silent:1b,Invulnerable:1b,PersistenceRequired:1b,"
+					+ (skin.equals("luna") ? "Age:-24000,Glowing:1b," : "") + "Rotation:[" + Util.n(yaw) + "f,0f],"
+					+ "Tags:[\"wt_actor\",\"wt_step\",\"" + tag + "\"]}");
+		}
+		if (skin.equals("luna")) {
+			Util.tryRun(l, at, "team join wt_ghost " + id);
+		}
+		if (skin.equals("reaper")) {
+			Util.tryRun(l, at, "attribute " + id + " minecraft:scale base set 1.25");
+		}
+		return id;
+	}
+
+	/** Ворон (серый попугай без ИИ: летает только когда его двигают). */
+	static UUID raven(ServerLevel l, Vec3 at, String tag) {
+		UUID id = UUID.randomUUID();
+		Util.run(l, at, "summon parrot " + Util.n(at.x) + " " + Util.n(at.y) + " " + Util.n(at.z)
+				+ " {UUID:" + Util.uuidNbt(id) + ",Variant:4,NoAI:1b,NoGravity:1b,Invulnerable:1b,PersistenceRequired:1b,"
+				+ "CustomName:\"Ворон\",Tags:[\"wt_actor\",\"wt_step\",\"" + tag + "\"]}");
+		return id;
+	}
+
+	private static String black(String slot, String item) {
+		return slot + ":{id:\"minecraft:" + item + "\",count:1,components:{\"minecraft:dyed_color\":1118481}}";
+	}
+
+	/** Тень: невидимый зомби в чёрной коже (видна только одежда), с ИИ, замирает от Взгляда. */
+	static UUID shadow(ServerLevel l, Vec3 at) {
+		UUID id = UUID.randomUUID();
+		Util.run(l, at, "summon zombie " + Util.n(at.x) + " " + Util.n(at.y) + " " + Util.n(at.z)
+				+ " {UUID:" + Util.uuidNbt(id) + ",PersistenceRequired:1b,CanPickUpLoot:0b,IsBaby:0b,"
+				+ "Tags:[\"wt_enemy\",\"wt_gaze\",\"wt_step\",\"wt_shadow\"],"
+				+ "active_effects:[{id:\"minecraft:invisibility\",duration:-1,amplifier:0,show_particles:0b}],"
+				+ "equipment:{" + black("head", "leather_helmet") + "," + black("chest", "leather_chestplate") + ","
+				+ black("legs", "leather_leggings") + "," + black("feet", "leather_boots") + "},"
+				+ "drop_chances:{head:0.0f,chest:0.0f,legs:0.0f,feet:0.0f,mainhand:0.0f,offhand:0.0f}}");
+		Util.run(l, at, "particle minecraft:large_smoke " + Util.n(at.x) + " " + Util.n(at.y + 1) + " " + Util.n(at.z) + " 0.3 0.8 0.3 0.02 25 normal");
+		return id;
+	}
+
+	/** Жнец-босс: высокий скелет-иссушитель с косой (мотыгой), с ИИ. */
+	static UUID reaperBoss(ServerLevel l, Vec3 at, double hp) {
+		UUID id = UUID.randomUUID();
+		Util.run(l, at, "summon wither_skeleton " + Util.n(at.x) + " " + Util.n(at.y) + " " + Util.n(at.z)
+				+ " {UUID:" + Util.uuidNbt(id) + ",PersistenceRequired:1b,CanPickUpLoot:0b,CustomName:\"Жнец\",CustomNameVisible:1b,"
+				+ "Tags:[\"wt_enemy\",\"wt_gaze\",\"wt_boss\",\"wt_step\"],"
+				+ "equipment:{mainhand:{id:\"minecraft:netherite_hoe\",count:1},head:{id:\"minecraft:carved_pumpkin\",count:1}},"
+				+ "drop_chances:{head:0.0f,chest:0.0f,legs:0.0f,feet:0.0f,mainhand:0.0f,offhand:0.0f}}");
+		Util.run(l, at, "attribute " + id + " minecraft:scale base set 1.35");
+		Util.run(l, at, "attribute " + id + " minecraft:max_health base set " + Util.n(hp));
+		Util.run(l, at, "attribute " + id + " minecraft:attack_damage base set 7");
+		Util.run(l, at, "attribute " + id + " minecraft:movement_speed base set 0.3");
+		Util.run(l, at, "attribute " + id + " minecraft:knockback_resistance base set 0.6");
+		Util.run(l, at, "attribute " + id + " minecraft:follow_range base set 48");
+		Util.run(l, at, "data modify entity " + id + " Health set value " + Util.n(hp) + "f");
+		return id;
+	}
+
 	static void tp(ServerLevel l, UUID id, Vec3 at, float yaw) {
 		Util.run(l, at, "tp " + id + " " + Util.n(at.x) + " " + Util.n(at.y) + " " + Util.n(at.z) + " " + Util.n(yaw) + " 0");
 	}

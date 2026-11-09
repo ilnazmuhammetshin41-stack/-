@@ -26,7 +26,7 @@ final class Heart {
 
 	/** Раз в 5 тиков. figure: близость Пугала 0..1 (0 нет), stage: стадия страха 0..3. */
 	static void tick(ServerPlayer p, double figure, int stage) {
-		double level = Math.max(figure, Math.max(Cave.pressureOf(p) * 0.95, stage >= 3 ? 0.18 : stage == 2 ? 0.10 : 0));
+		double level = Math.max(figure, stage >= 3 ? 0.18 : stage == 2 ? 0.10 : 0);
 		if (override >= 0 && Util.now < overrideUntil) {
 			level = override;
 		}

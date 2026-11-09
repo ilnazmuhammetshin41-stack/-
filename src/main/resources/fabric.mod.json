@@ -2,13 +2,17 @@
 	"schemaVersion": 1,
 	"id": "thewatcher",
 	"version": "${version}",
-	"name": "The Watcher",
-	"description": "Медленный хоррор: за тобой наблюдают. Он не бежит. Он просто становится ближе, когда ты не смотришь.",
-	"authors": ["Me"],
+	"name": "Соломенное сердце (The Watcher 2)",
+	"description": "Продолжение истории Пугала. Глава 1 «Поле, которое помнит»: Пугало ищет призрак девочки. Подсказки и скримеры от зрителей Twitch.",
+	"authors": [
+		"Me"
+	],
 	"license": "MIT",
 	"environment": "*",
 	"entrypoints": {
-		"main": ["ru.watcher.Watcher"]
+		"main": [
+			"ru.watcher.Watcher"
+		]
 	},
 	"depends": {
 		"fabricloader": ">=0.19.1",
