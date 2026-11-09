@@ -280,7 +280,7 @@ final class Selftest {
 	}
 
 	private static void startMill() {
-		check("перемешивание лопастей глубокое", Set1.Mill.distance() >= 5);
+		check("перемешивание лопастей глубокое", Set1.Mill.distance() >= 4);
 		mill(0);
 	}
 

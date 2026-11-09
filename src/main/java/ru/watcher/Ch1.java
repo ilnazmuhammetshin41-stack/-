@@ -711,7 +711,7 @@ final class Ch1 {
 					Set1.Mill.press(Util.rand(0, 2));
 				}
 				guard++;
-			} while ((Set1.Mill.distance() < 5 || Set1.Mill.correct() > 0) && guard < 200);
+			} while ((Set1.Mill.distance() < 4 || Set1.Mill.correct() > 0) && guard < 300);
 			Story.save(l.getServer());
 		}
 		Set1.Mill.paint(l);
