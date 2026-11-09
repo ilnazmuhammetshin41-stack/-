@@ -133,6 +133,7 @@ final class Selftest {
 		fp.getStats().increment(fp, Stats.ITEM_PICKED_UP.get(Items.DIAMOND), 3);
 		Challenge.tickFor(fp, 40);
 		check("посчитано 3 алмаза", Challenge.collected(fp) == 3 && Challenge.phase == Challenge.Phase.RUNNING);
+		Challenge.tickFor(fp, 200);
 		check("шкала времени убывает", Challenge.leftTicks() < 2 * 1200L);
 		fp.getStats().increment(fp, Stats.ITEM_PICKED_UP.get(Items.DIAMOND), 2);
 		Challenge.tickFor(fp, 20);
