@@ -243,6 +243,10 @@ final class Selftest {
 	}
 
 	private static void gardenRound(int n) {
+		if (n >= 3 && Story.step == Ch1.GARDEN) {
+			waitFor("огород пройден", () -> Story.step != Ch1.GARDEN, 900, () -> gardenRound(n));
+			return;
+		}
 		if (Story.step != Ch1.GARDEN) {
 			check("огород: три раунда пройдены", n >= 3);
 			check("колос выдан", Ch1.has(fp, "kolos"));
