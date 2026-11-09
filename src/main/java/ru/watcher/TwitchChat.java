@@ -32,7 +32,7 @@ final class TwitchChat implements WebSocket.Listener {
 	record ChatMessage(String user, String display, int color, String text, String rewardId) {}
 
 	/** Писать служебные строки Twitch (не обычные сообщения) в config/thewatcher_twitch_raw.log, чтобы разбирать покупки. */
-	static volatile boolean rawLog = true;
+	static volatile boolean rawLog = false;
 	private static final Object RAW_LOCK = new Object();
 
 	private static final Pattern PRIVMSG = Pattern.compile("^(?:@(\\S+) )?:([^!\\s]+)![^ ]+ PRIVMSG #\\S+ :(.*)$");

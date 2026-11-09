@@ -64,7 +64,7 @@ final class Scare {
 		boolean[] done = {false};
 		for (int t = 20; t <= 260; t += 3) {
 			Util.later(t, () -> {
-				if (done[0] || !p.isAlive() || Cine.active(p)) {
+				if (done[0] || !p.isAlive()) {
 					return;
 				}
 				Vec3 look = p.getLookAngle();

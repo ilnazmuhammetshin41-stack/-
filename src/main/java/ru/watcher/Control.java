@@ -5,25 +5,22 @@ import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
-/** Команды стримера (в игре /wt ... или /команда, из Twitch !команда только от владельца). */
+/** Команды (в игре /команда или /wt команда, из Twitch !команда только от владельца канала). */
 final class Control {
 
 	static final String HELP = String.join("\n",
-			"§6Команды: /step, /next, /hint ... (или /wt команда, или !команда в чате; из Twitch то же с «!»)",
-			"§estatus §f состояние главы   §estep §f0..11 перейти к шагу   §enext §f пройти текущий шаг   §erestart §f глава заново",
-			"§ehint §f подсказка Луны сразу   §evote §f открыть голосование   §ethreshold §fN порог подсказки   §etop §f рейтинг   §eboard §f итоги",
+			"§6Алмазный челлендж. Команды: /challenge, /gear, /scare ... (или /wt команда, или !команда в чате Twitch, только владелец)",
+			"§echallenge §f(статус)   §echallenge restart §f новый челлендж   §echallenge stop §f остановить   §echallenge set §fалмазы минуты   §egear §f выдать снаряжение снова",
 			"§escare §fphone | face | figure | turn | random   §ewhisper §f[1..6 | ruslan]   §evoice §fID   §efx §fимя   §eevent §f[имя]   §eheart §f0..1",
-			"§erewards §f награды за баллы   §ereward §fдействие (проверить)   §ecoords §f где локация",
-			"§7Зрители (все): «да»/«нет» в чате для подсказки, награды за баллы канала");
+			"§7Ответы на вопросы (число алмазов и минут) пиши в чат; из Twitch то же с «!», например !64");
 
-	private static final java.util.Set<String> QUIET = java.util.Set.of("event", "fx", "voice", "whisper", "scare", "turn", "heart", "reward");
+	private static final java.util.Set<String> QUIET = java.util.Set.of("event", "fx", "voice", "whisper", "scare", "turn", "heart", "gear");
 
 	private Control() {}
 
-	/** Надписи в чате для эффектов не нужны (они мешают), показываем ответ только для ошибок и справок. */
+	/** Ответ в чат игры показываем только для ошибок и справок: эффекты молчат. */
 	static boolean show(String body, String res) {
 		if (res == null || res.isEmpty()) {
 			return false;
@@ -32,103 +29,55 @@ final class Control {
 		return !QUIET.contains(first) || res.contains("Нет такого") || res.contains("Есть:") || res.contains("Пример");
 	}
 
-	private static String find(String id) {
-		for (String key : Lines.ALL.keySet()) {
-			if (key.equalsIgnoreCase(id)) {
-				return key;
-			}
-		}
-		for (String key : Script1.ALL.keySet()) {
-			if (key.equalsIgnoreCase(id)) {
-				return key;
-			}
-		}
-		return null;
-	}
-
 	static String execute(MinecraftServer server, ServerPlayer p, String body) {
 		String[] parts = body.trim().split("\\s+");
 		String cmd = parts[0].toLowerCase(Locale.ROOT);
 		String a1 = parts.length > 1 ? parts[1].toLowerCase(Locale.ROOT) : "";
 		String a2 = parts.length > 2 ? parts[2].toLowerCase(Locale.ROOT) : "";
-		ServerLevel level = (ServerLevel) p.level();
+		// ответ на вопрос челленджа: число или «нет», например !64 из Twitch
+		if (Challenge.waiting() && (Challenge.number(body) != null || Challenge.noLimit(body))) {
+			String r = Challenge.answer(p, body);
+			return r == null || r.isEmpty() ? "" : r;
+		}
 		switch (cmd) {
 			case "", "help" -> {
 				return HELP;
 			}
 			case "status" -> {
-				return Ch1.status();
+				return Challenge.status(p);
 			}
-			case "coords" -> {
-				return Story.built ? "Центр поля: X " + Story.cx + ", Y " + (Story.gy + 1) + ", Z " + Story.cz : "Локация ещё не построена";
-			}
-			case "step" -> {
-				int n = parseInt(a1, -1);
-				if (n < 0 || n > Ch1.DONE || !Story.built) {
-					return "step 0.." + Ch1.DONE + (Story.built ? "" : " (локация ещё строится)");
+			case "challenge", "ch" -> {
+				switch (a1) {
+					case "restart", "new", "start" -> {
+						Challenge.begin(p);
+						return "Новый челлендж";
+					}
+					case "stop" -> {
+						Challenge.stop(p);
+						return "Челлендж остановлен";
+					}
+					case "set" -> {
+						Integer n = Challenge.number(a2);
+						Integer m = parts.length > 3 ? Challenge.number(parts[3]) : Integer.valueOf(0);
+						if (n == null || n < 1 || n > Challenge.MAX_COUNT || m == null) {
+							return "challenge set АЛМАЗЫ [МИНУТЫ] (минуты 0 или без числа: без ограничения)";
+						}
+						if (!Challenge.gearGiven) {
+							Challenge.giveGear(p);
+						}
+						Challenge.target = n;
+						Challenge.minutes = Math.min(m, Challenge.MAX_MINUTES);
+						Challenge.start(p);
+						return "Челлендж: " + n + " алмазов, " + (Challenge.minutes == 0 ? "без ограничения времени" : Challenge.minutes + " мин");
+					}
+					default -> {
+						return Challenge.status(p);
+					}
 				}
-				if (Cine.active(p)) {
-					Cine.abort(p);
-				}
-				Ch1.scripted = false;
-				Ch1.enter(p, n);
-				return "Шаг " + n;
 			}
-			case "next" -> {
-				if (!Story.built) {
-					return "Локация ещё строится";
-				}
-				Ch1.skip(p);
-				return "Шаг пройден, теперь " + Story.step;
-			}
-			case "restart" -> {
-				if (Cine.active(p)) {
-					Cine.abort(p);
-				}
-				Story.restart(server);
-				Ch1.reset();
-				Util.tryRun(level, p.position(), "kill @e[tag=wt_pillarsym]");
-				if (Story.built) {
-					Set1.closeGate(level, false);
-				}
-				Util.runAs(p, "clear @s minecraft:paper");
-				return "Глава начнётся заново";
-			}
-			case "hint" -> {
-				Hints.fire(p);
-				return "Подсказка";
-			}
-			case "vote" -> {
-				String hid = Story.step < Ch1.HINT.length ? Ch1.HINT[Story.step] : null;
-				if (hid == null) {
-					return "На этом шаге подсказки нет";
-				}
-				Hints.openFor(level, Script1.ALL.get(hid).text(), () -> null);
-				return "Голосование за подсказку открыто";
-			}
-			case "threshold" -> {
-				int n = parseInt(a1, -1);
-				if (n < 1) {
-					return "threshold N (сейчас " + Config.hintThreshold + ")";
-				}
-				Config.hintThreshold = n;
-				Util.run(level, p.position(), "bossbar set " + Hints.BAR + " max " + n);
-				return "Порог подсказки: " + n;
-			}
-			case "top" -> {
-				return Viewers.line("Добрые", s -> s.yes, "да") + "\n" + Viewers.line("Злые", s -> s.no, "нет") + "\n"
-						+ Viewers.line("Активные", s -> s.msgs, "сообщ.");
-			}
-			case "board" -> {
-				Viewers.board(p);
-				return "Итоги главы";
-			}
-			case "rewards" -> {
-				return "Награды: новые id сами пишутся в config/thewatcher_rewards.properties (по умолчанию «" + Config.rewardDefault
-						+ "»). Действия: " + String.join(", ", Rewards.ACTIONS) + ". Выполнено: " + Rewards.done + ", в очереди: " + Rewards.pending();
-			}
-			case "reward" -> {
-				return Rewards.run(p, a1) ? "Награда " + a1 : "Есть: " + String.join(" ", Rewards.ACTIONS);
+			case "gear" -> {
+				Challenge.giveGear(p);
+				return "Снаряжение выдано";
 			}
 			case "scare" -> {
 				switch (a1) {
@@ -154,11 +103,16 @@ final class Control {
 				return "Шёпот";
 			}
 			case "voice" -> {
-				String key = find(a1);
-				if (key == null) {
-					return "Нет такой реплики. Пример: voice C1_05";
+				String key = null;
+				for (String k : Lines.ALL.keySet()) {
+					if (k.equalsIgnoreCase(a1)) {
+						key = k;
+					}
 				}
-				Voice.line(p, key);
+				if (key == null) {
+					return "Нет такой реплики. Пример: voice S3_01";
+				}
+				Voice.say(p, key);
 				return key;
 			}
 			case "fx" -> {
@@ -215,7 +169,8 @@ final class Control {
 		try {
 			String res = execute(server, players.get(0), body);
 			String first = body.split("\\s+")[0].toLowerCase(Locale.ROOT);
-			if (res != null && (first.equals("coords") || first.equals("status") || first.equals("help") || first.equals("top"))) {
+			if (res != null && !res.isEmpty() && (first.equals("status") || first.equals("help") || first.equals("challenge") || first.equals("ch")
+					|| Challenge.waiting())) {
 				Util.chat(players.get(0), "§7" + res);
 			}
 		} catch (Exception e) {

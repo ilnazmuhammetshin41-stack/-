@@ -45,21 +45,13 @@ final class Config {
 		channel = clean(p.getProperty("twitch_channel", channel), "rus_landiya");
 		owner = clean(p.getProperty("twitch_owner", owner), "ilnazj");
 		twitch = Boolean.parseBoolean(p.getProperty("twitch", String.valueOf(twitch)).trim());
-		try {
-			hintThreshold = Math.max(1, Integer.parseInt(p.getProperty("hint_threshold", String.valueOf(hintThreshold)).trim()));
-		} catch (NumberFormatException e) {
-			hintThreshold = 100;
-		}
-		rewardDefault = p.getProperty("reward_default", rewardDefault).trim().toLowerCase(Locale.ROOT);
-		p.setProperty("hint_threshold", String.valueOf(hintThreshold));
-		p.setProperty("reward_default", rewardDefault);
 		p.setProperty("twitch_channel", channel);
 		p.setProperty("twitch_owner", owner);
 		p.setProperty("twitch", String.valueOf(twitch));
 		try {
 			Files.createDirectories(file.getParent());
 			try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-				p.store(w, "Соломенное сердце: twitch_channel (канал), twitch_owner (кто может писать команды !...), twitch (вкл/выкл), hint_threshold (порог подсказки), reward_default (действие новой награды)");
+				p.store(w, "Алмазный челлендж: twitch_channel (канал), twitch_owner (кто может писать команды !...), twitch (вкл/выкл)");
 			}
 		} catch (IOException e) {
 			Util.LOGGER.warn("[watcher] не удалось сохранить настройки: {}", e.toString());

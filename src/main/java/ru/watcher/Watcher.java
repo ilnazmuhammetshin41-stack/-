@@ -4,22 +4,17 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
-import net.fabricmc.fabric.api.event.player.UseBlockCallback;
-import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.phys.Vec3;
 
 /**
- * «Соломенное сердце»: продолжение истории Пугала. Глава 1 «Поле, которое помнит».
- * Команды стримера: /wt ... в игре и !... из чата Twitch (только от одного ника). Голосование «да»/«нет» за подсказку
- * Луны и награды за баллы канала работают у всех зрителей.
+ * Алмазный челлендж. Игрок получает зачарованную алмазную экипировку, отвечает в чате, сколько алмазов добыть и за сколько
+ * минут, и копает. Скримеры и команды из Twitch работают только для владельца канала (один ник).
  */
 public class Watcher implements ModInitializer {
 
@@ -30,80 +25,53 @@ public class Watcher implements ModInitializer {
 	@Override
 	public void onInitialize() {
 		Config.load();
-		Rewards.load();
-		World.register();
 		Selftest.register();
 
 		ServerTickEvents.END_SERVER_TICK.register(server -> {
 			Util.now++;
 			Util.runTasks();
-			Builder.tick();
-			Cine.tick();
-			Ch1.tick(server);
+			if (!Selftest.enabled()) {
+				for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+					if (!(p instanceof FakePlayer)) {
+						Challenge.tick(server, p);
+						break;
+					}
+				}
+			}
 			TwitchChat.ChatMessage m;
 			int handled = 0;
-			while (handled++ < 400 && (m = CHAT.poll()) != null) {
+			while (handled++ < 200 && (m = CHAT.poll()) != null) {
 				onChat(server, m);
-			}
-			if (Util.now % 1200 == 0) {
-				World.applyRules(server);
-				Viewers.save(server);
 			}
 		});
 
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
-			Story.load(server);
-			Viewers.load(server);
-			World.applyRules(server);
-			cleanup(server);
+			Challenge.load(server);
+			Util.tryRun(server.overworld(), net.minecraft.world.phys.Vec3.ZERO, "bossbar remove " + Challenge.BAR);
+			Util.tryRun(server.overworld(), net.minecraft.world.phys.Vec3.ZERO, "bossbar remove " + Challenge.TBAR);
 			if (!Selftest.enabled()) {
 				startTwitch();
 			}
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
-			for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-				Cine.abort(p);
-			}
 			Overlay.restoreAll(server);
-			Story.save(server);
-			Viewers.save(server);
+			Challenge.save(server);
 			stopTwitch();
 		});
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
 			Util.reset();
-			Cine.reset();
-			Ch1.reset();
-			Gaze.reset();
-			Builder.reset();
-			Rewards.clear();
+			Challenge.reset();
 		});
 
-		// правая кнопка по сущностям (колодец, обереги, столбы, кукла) и по рычагам мельницы
-		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-			if (level instanceof ServerLevel && player instanceof ServerPlayer sp && Ch1.onUse(sp, entity)) {
-				return InteractionResult.SUCCESS;
-			}
-			return InteractionResult.PASS;
-		});
-		AttackEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
-			if (level instanceof ServerLevel && player instanceof ServerPlayer sp && Ch1.onAttack(sp, entity)) {
-				return InteractionResult.SUCCESS;
-			}
-			return InteractionResult.PASS;
-		});
-		UseBlockCallback.EVENT.register((player, level, hand, hit) -> {
-			if (level instanceof ServerLevel && player instanceof ServerPlayer sp) {
-				Ch1.onUseBlock(sp, hit.getBlockPos());
-			}
-			return InteractionResult.PASS;
-		});
-
-		// те же команды из игрового чата: напиши !status (без слэша), а «да»/«нет» в игровом чате тоже голос
+		// ответы на вопросы челленджа в обычном чате игры (число алмазов и минут), «!команда» работает как раньше
 		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> {
 			String text = message.decoratedContent().getString().trim();
-			Boolean v = Hints.parse(text);
-			if (v != null) {
-				Hints.vote(sender.getName().getString().toLowerCase(), sender.getName().getString(), v);
+			if (Challenge.waiting() && !text.startsWith("!") && (Challenge.number(text) != null || Challenge.noLimit(text)
+					|| !text.isEmpty())) {
+				String r = Challenge.answer(sender, text);
+				if (r != null && !r.isEmpty()) {
+					Util.chat(sender, "§7" + r);
+				}
 				return true;
 			}
 			if (!text.startsWith("!")) {
@@ -120,30 +88,11 @@ public class Watcher implements ModInitializer {
 		CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, environment) -> Cmds.register(dispatcher));
 	}
 
-	/** Сообщение из Twitch: покупка за баллы, голос «да»/«нет» (все зрители) или команда (только владелец). */
+	/** Сообщение из Twitch: действует только команда владельца канала с «!». Остальные зрители ничего не меняют. */
 	static void onChat(MinecraftServer server, TwitchChat.ChatMessage m) {
-		Viewers.message(m.user(), m.display());
-		if (!m.rewardId().isEmpty()) {
-			Rewards.add(m.user(), m.display(), m.rewardId());
-			return;
-		}
-		Boolean v = Hints.parse(m.text());
-		if (v != null) {
-			Hints.vote(m.user(), m.display(), v);
-			return;
-		}
 		if (accepts(m)) {
 			Control.fromTwitch(server, m.text());
 		}
-	}
-
-	/** Убрать остатки прошлой сессии: камеры кино, полосы босса и подсказки. */
-	static void cleanup(MinecraftServer server) {
-		ServerLevel l = server.overworld();
-		Vec3 at = Vec3.ZERO;
-		Util.tryRun(l, at, "kill @e[tag=wt_cam]");
-		Util.tryRun(l, at, "bossbar remove thewatcher:boss");
-		Util.tryRun(l, at, "bossbar remove " + Hints.BAR);
 	}
 
 	private static void startTwitch() {

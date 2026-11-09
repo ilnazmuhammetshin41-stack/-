@@ -17,7 +17,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Игровые команды со слэшем: отдельные /step, /next, /hint, /scare ... с подсказками по Tab,
+ * Игровые команды со слэшем: отдельные /challenge, /scare ... с подсказками по Tab,
  * и общая /watcher (она же /wt) для всех остальных.
  */
 final class Cmds {
@@ -26,29 +26,20 @@ final class Cmds {
 	static final Map<String, List<String>> OPTIONS = new LinkedHashMap<>();
 
 	/** Команды, которые доступны отдельно, сразу после слэша. */
-	static final String[] TOP = {"step", "next", "hint", "vote", "threshold", "top", "board", "scare", "whisper", "voice", "fx", "event",
-			"heart", "coords", "rewards", "reward"};
+	static final String[] TOP = {"challenge", "gear", "scare", "whisper", "voice", "fx", "event", "heart"};
 
 	/** Всё, что понимает /wt. */
 	static final List<String> EVERYTHING = new ArrayList<>(List.of(TOP));
 
 	static {
-		List<String> steps = new ArrayList<>();
-		for (int i = 0; i <= Ch1.DONE; i++) {
-			steps.add(String.valueOf(i));
-		}
-		OPTIONS.put("step", steps);
+		OPTIONS.put("challenge", List.of("restart", "stop", "status", "set"));
 		OPTIONS.put("scare", List.of("phone", "face", "figure", "turn", "random"));
 		OPTIONS.put("whisper", List.of("1", "2", "3", "4", "5", "6", "ruslan"));
-		List<String> voices = new ArrayList<>(Lines.ALL.keySet());
-		voices.addAll(Script1.ALL.keySet());
-		OPTIONS.put("voice", voices);
+		OPTIONS.put("voice", new ArrayList<>(Lines.ALL.keySet()));
 		OPTIONS.put("fx", new ArrayList<>(Lines.FX.keySet()));
 		OPTIONS.put("event", List.of(Ambient.NAMES.split(" ")));
 		OPTIONS.put("heart", List.of("0.3", "0.6", "0.9", "1"));
-		OPTIONS.put("threshold", List.of("50", "100", "300", "500", "1000"));
-		OPTIONS.put("reward", List.of(Rewards.ACTIONS));
-		EVERYTHING.addAll(List.of("status", "help", "restart", "turn"));
+		EVERYTHING.addAll(List.of("status", "help", "turn"));
 	}
 
 	private Cmds() {}

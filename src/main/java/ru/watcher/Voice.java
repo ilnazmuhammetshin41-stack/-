@@ -50,52 +50,6 @@ final class Voice {
 		return say(p, id, null);
 	}
 
-	/**
-	 * Реплика главы: если есть запись в Lines, звучит голос и титр; если записи ещё нет, только титр из Script1.
-	 * Возвращает длительность в тиках.
-	 */
-	static int line(ServerPlayer p, String id) {
-		if (Lines.ALL.containsKey(id)) {
-			return say(p, id);
-		}
-		Script1.L l = Script1.ALL.get(id);
-		if (l == null) {
-			Util.LOGGER.warn("[watcher] нет реплики {}", id);
-			return 0;
-		}
-		subtitle(p, l.nick(), l.text());
-		return Script1.ticks(l.text());
-	}
-
-	/** Цепочка реплик: каждая после предыдущей (с паузой gap). Вернёт момент, когда закончится последняя. */
-	static int lines(ServerPlayer p, int start, int gap, String... ids) {
-		int t = start;
-		for (String id : ids) {
-			final String fid = id;
-			Util.later(t, () -> line(p, fid));
-			t += duration(id) + gap;
-		}
-		return t;
-	}
-
-	/** Сколько тиков займёт цепочка реплик (ничего не запускает). */
-	static int span(int gap, String... ids) {
-		int t = 0;
-		for (String id : ids) {
-			t += duration(id) + gap;
-		}
-		return t;
-	}
-
-	static int duration(String id) {
-		Lines.Line l = Lines.ALL.get(id);
-		if (l != null) {
-			return l.ticks();
-		}
-		Script1.L s = Script1.ALL.get(id);
-		return s == null ? 40 : Script1.ticks(s.text());
-	}
-
 	/** Звук-эффект (крик, рык, дыхание...) в голове игрока. */
 	static void fx(ServerPlayer p, String name, double vol, double pitch) {
 		Util.playHead(p, "thewatcher:fx." + name, "master", vol, pitch);

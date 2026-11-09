@@ -39,11 +39,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VER }}
-          name: Соломенное сердце ${{ env.VER }}
+          name: Алмазный челлендж ${{ env.VER }}
           target_commitish: ${{ github.sha }}
           files: build/libs/thewatcher-${{ env.VER }}.jar
 
-  # Долгая проверка на настоящем сервере: вся глава 1 на ненастоящем игроке. Ничего не блокирует.
+  # Проверка на настоящем сервере: челлендж, скримеры и команды на ненастоящем игроке. Ничего не блокирует.
   smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 40
