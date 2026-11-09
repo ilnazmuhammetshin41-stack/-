@@ -192,7 +192,8 @@ final class Selftest {
 		check("пшеница", block(-20, 1, -30, Blocks.WHEAT));
 		check("мельница: люк закрыт", block(Set1.MX, 0, Set1.MZ, Blocks.IRON_TRAPDOOR));
 		check("мельница: рычаг", block(Set1.LEVER_X[0], 1, -6, Blocks.LEVER));
-		check("мельница: крест цветов", block(-28, 5, -7, Blocks.RED_WOOL) && block(-27, 4, -7, Blocks.YELLOW_WOOL));
+		check("камни с числами для колодца", tagged("wt_plaque_2") != null && Ch1.wellDepth() == 5);
+		check("надписи у мельницы и ворот", tagged("wt_note_mill") != null && tagged("wt_gatenote") != null && tagged("wt_wellup") != null);
 		check("колодец с водой", block(Set1.WX, 0, Set1.WZ, Blocks.WATER));
 		check("амбар", block(Set1.BX0, 2, Set1.BZ0, Blocks.SPRUCE_PLANKS));
 		check("ворота закрыты", block(0, 2, -53, Blocks.DARK_OAK_PLANKS));
@@ -237,15 +238,46 @@ final class Selftest {
 
 	private static void garden() {
 		log("огород");
-		Entity real = level.getEntity(Ch1.realScarecrow());
 		tp(20.5, 1, -9.5, -90, 0);
-		Util.later(5, () -> {
-			Ch1.onAttack(fp, real);
-			waitFor("настоящее пугало найдено", () -> Story.step == Ch1.MILL, 900, () -> {
-				check("колос выдан", Ch1.has(fp, "kolos"));
-				mill(0);
+		gardenRound(0);
+	}
+
+	private static void gardenRound(int n) {
+		if (Story.step != Ch1.GARDEN) {
+			check("огород: три раунда пройдены", n >= 3);
+			check("колос выдан", Ch1.has(fp, "kolos"));
+			startMill();
+			return;
+		}
+		waitFor("пугала огорода раунд " + n, () -> Ch1.realScarecrow() != null && level.getEntity(Ch1.realScarecrow()) != null
+				&& Ch1.gardenRound() == n, 600, () -> {
+			Entity real = level.getEntity(Ch1.realScarecrow());
+			if (real == null) {
+				gardenRound(n + 1);
+				return;
+			}
+			// сначала промах: ударить не то пугало, получить штраф и перемешивание
+			if (n == 0) {
+				for (Entity e : level.getEntitiesOfClass(Entity.class, fp.getBoundingBox().inflate(200), x -> x.entityTags().contains("wt_garden"))) {
+					if (!e.getUUID().equals(real.getUUID())) {
+						Ch1.onAttack(fp, e);
+						break;
+					}
+				}
+			}
+			Util.later(n == 0 ? 40 : 2, () -> {
+				Entity r2 = level.getEntity(Ch1.realScarecrow());
+				if (r2 != null) {
+					Ch1.onAttack(fp, r2);
+				}
+				waitFor("следующий раунд огорода", () -> Story.step != Ch1.GARDEN || Ch1.gardenRound() > n, 900, () -> gardenRound(n + 1));
 			});
 		});
+	}
+
+	private static void startMill() {
+		check("перемешивание лопастей глубокое", Set1.Mill.distance() >= 5);
+		mill(0);
 	}
 
 	private static void mill(int presses) {
@@ -271,23 +303,35 @@ final class Selftest {
 	}
 
 	private static void well(int clicks) {
-		if (clicks >= 3) {
+		if (clicks == 0) {
+			// сначала неверная глубина: ведро пустое и сбрасывается
+			tp(Set1.WX - 2.5, 1, Set1.WZ + 0.5, -90, 10);
+			Ch1.onUse(fp, tagged("wt_well"));
+			Ch1.onUse(fp, tagged("wt_well"));
+			Util.later(5, () -> {
+				Ch1.onUse(fp, tagged("wt_wellup"));
+				check("неверная глубина: ведро сброшено", Ch1.wellClicks() == 0 && Story.step == Ch1.WELL);
+				well(1);
+			});
+			return;
+		}
+		if (clicks > Ch1.wellDepth()) {
+			Ch1.onUse(fp, tagged("wt_wellup"));
 			waitFor("голос из колодца", () -> Story.step == Ch1.BARN, 1800, () -> {
 				check("ведро выдано", Ch1.has(fp, "bucket"));
 				barn();
 			});
 			return;
 		}
-		tp(Set1.WX - 2.5, 1, Set1.WZ + 0.5, -90, 10);
 		Ch1.onUse(fp, tagged("wt_well"));
-		Util.later(10, () -> well(clicks + 1));
+		Util.later(4, () -> well(clicks + 1));
 	}
 
 	private static void barn() {
 		log("амбар");
 		tp(30.5, 1, 22.5, 90, 0);
 		waitFor("Жнец в амбаре", () -> Ch1.reaperId() != null && tagged("wt_ward_0") != null, 600, () -> {
-			for (int k = 0; k < 3; k++) {
+			for (int k = 0; k < 5; k++) {
 				final int kk = k;
 				Util.later(k * 8, () -> {
 					Entity w = tagged("wt_ward_" + kk);
@@ -322,9 +366,14 @@ final class Selftest {
 	private static void gate() {
 		log("ворота");
 		tp(0.5, 1, -44.5, 180, 0);
+		Util.later(2, () -> {
+			Ch1.placeSymbol(fp, 0, "doll");
+			check("неверный знак столбом отвергнут", Story.pillars == 0);
+		});
+		String[] right = {"kolos", "doll", "bucket", "button"};
 		for (int k = 0; k < 4; k++) {
 			final int kk = k;
-			Util.later(5 + k * 6, () -> Ch1.onUse(fp, tagged("wt_pillar_" + kk)));
+			Util.later(8 + k * 6, () -> Ch1.placeSymbol(fp, kk, right[kk]));
 		}
 		waitFor("знаки выложены, ворота открыты", () -> Story.step == Ch1.BOSS, 3000, () -> {
 			check("все знаки на столбах", Story.pillars == 4 && tagged("wt_pillarsym") != null);

@@ -30,6 +30,13 @@ final class World {
 			return false;              // актёры, призраки и реквизит бессмертны
 		}
 		Entity attacker = source.getEntity();
+		if (tags.contains("wt_shadow") && attacker instanceof ServerPlayer hit && !Gaze.frozen(entity.getUUID())) {
+			if (Util.now - lastWardMsg > 40) {
+				lastWardMsg = Util.now;
+				Util.bar(hit, "§8Тень скользит сквозь удар. Сначала посмотри на неё.");
+			}
+			return false;
+		}
 		if (tags.contains("wt_boss") && attacker instanceof ServerPlayer sp && !Ch1.has(sp, "ward")) {
 			if (Util.now - lastWardMsg > 60) {
 				lastWardMsg = Util.now;

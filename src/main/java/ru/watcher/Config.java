@@ -21,7 +21,7 @@ final class Config {
 	/** Включено ли чтение чата Twitch. */
 	static boolean twitch = true;
 	/** Сколько «да» (минус «нет») нужно набрать в чате для подсказки Луны. */
-	static int hintThreshold = 300;
+	static int hintThreshold = 100;
 	/** Что делает награда за баллы, которой ещё нет в config/thewatcher_rewards.properties. */
 	static String rewardDefault = "phone";
 
@@ -48,7 +48,7 @@ final class Config {
 		try {
 			hintThreshold = Math.max(1, Integer.parseInt(p.getProperty("hint_threshold", String.valueOf(hintThreshold)).trim()));
 		} catch (NumberFormatException e) {
-			hintThreshold = 300;
+			hintThreshold = 100;
 		}
 		rewardDefault = p.getProperty("reward_default", rewardDefault).trim().toLowerCase(Locale.ROOT);
 		p.setProperty("hint_threshold", String.valueOf(hintThreshold));

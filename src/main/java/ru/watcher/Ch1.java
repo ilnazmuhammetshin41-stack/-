@@ -25,9 +25,10 @@ final class Ch1 {
 	static final int AWAKE = 0, MEMORY = 1, SHADOWS = 2, GARDEN = 3, MILL = 4, WELL = 5, BARN = 6, RAVEN = 7, GATE = 8,
 			BOSS = 9, FINALE = 10, DONE = 11;
 
-	static final String[] TASK = {"Посмотри на ворона: смотри, и он замрёт", "", "Отбейся от теней. Посмотри на тень, и она замрёт",
-			"Найди настоящее пугало в огороде (на востоке)", "Открой подвал мельницы (на западе)", "Осмотри колодец (на юго-западе)",
-			"Собери три оберега в амбаре (на юго-востоке)", "Догони ворона!", "Выложи знаки на столбы у ворот (на севере)",
+	static final String[] TASK = {"Посмотри на ворона: смотри, и он замрёт", "", "Отбей пять волн теней: ранить можно только ту, на которую смотришь",
+			"Найди настоящее пугало в огороде на востоке (три раунда)", "Прочти надпись у мельницы и открой подвал (на западе)",
+			"Узнай глубину колодца по камням в поле и опусти ведро (юго-запад)", "Собери пять оберегов в амбаре (юго-восток)",
+			"Поймай ворона: смотри на него, чтобы он замер", "Прочти надпись и выложи знаки на столбы у ворот (север)",
 			"Победи Жнеца", "", "Глава 1 пройдена. Продолжение следует"};
 
 	static final String[] HINT = {null, null, "H_SHADOWS", "H_GARDEN", "H_MILL", "H_WELL", "H_BARN", "H_RAVEN", "H_GATE", null, null, null};
@@ -72,6 +73,10 @@ final class Ch1 {
 	private static long lastTaskBar = 0;
 	private static boolean twoRight = false;
 	private static long nextHop = 0;
+	private static int gardenRound = 0;
+	private static int ravenHold = 0;
+	private static long ravenCool = 0;
+	private static boolean wellReady = false;
 
 	private Ch1() {}
 
@@ -101,6 +106,10 @@ final class Ch1 {
 		bossPhase = 1;
 		nextBlink = 0;
 		twoRight = false;
+		gardenRound = 0;
+		ravenHold = 0;
+		ravenCool = 0;
+		wellReady = false;
 		Gaze.onFirst = null;
 	}
 
@@ -547,9 +556,10 @@ final class Ch1 {
 		if (wave > 0 && alive(p, "wt_shadow") > 0) {
 			return;
 		}
-		if (wave < 3) {
+		if (wave < 5) {
 			wave++;
-			spawnWave(p, 2 + wave);
+			spawnWave(p, 3 + wave);
+			Util.bar(p, "§8Волна " + wave + " из 5");
 			nextWave = Util.now + 80;
 			return;
 		}
@@ -568,10 +578,17 @@ final class Ch1 {
 		});
 	}
 
-	// ====== 3. Огород пугал ======
+	// ====== 3. Огород пугал (три раунда по 8 пугал) ======
 
 	private static void introGarden(ServerPlayer p) {
+		gardenRound = 0;
+		spawnGarden(p);
+	}
+
+	private static void spawnGarden(ServerPlayer p) {
 		ServerLevel l = lvl(p);
+		GARDEN_IDS.clear();
+		GARDEN_HOME.clear();
 		realIdx = Util.rand(0, Set1.GARDEN.length - 1);
 		for (double[] g : Set1.GARDEN) {
 			Vec3 at = v(g[0], 1, g[1]);
@@ -581,6 +598,7 @@ final class Ch1 {
 			GARDEN_IDS.add(id);
 			GARDEN_HOME.add(at);
 		}
+		finishing = false;
 	}
 
 	private static void tickGarden(ServerPlayer p) {
@@ -592,19 +610,24 @@ final class Ch1 {
 			near = true;
 			Voice.lines(p, 0, 12, "C1_14", "C1_15");
 		}
-		if (Util.now % 10 != 0) {
+		if (gardenRound == 2 && Util.now % 120 == 0 && p.position().distanceTo(v(29, 1, -9)) < 20) {
+			Util.runAs(p, "effect give @s minecraft:darkness 3 0 true");
+		}
+		if (Util.now % 8 != 0 || finishing) {
 			return;
 		}
+		double chance = 0.35 + 0.25 * gardenRound;
+		double reach = 0.5 + 0.7 * gardenRound;
 		for (int i = 0; i < GARDEN_IDS.size(); i++) {
 			if (i == realIdx) {
 				continue;
 			}
 			Entity e = l.getEntity(GARDEN_IDS.get(i));
-			if (e == null || Gaze.looking(p, e, 0.75) || Util.randD(0, 1) > 0.35) {
+			if (e == null || Gaze.looking(p, e, 0.75) || Util.randD(0, 1) > chance) {
 				continue;
 			}
 			Vec3 home = GARDEN_HOME.get(i);
-			Vec3 to = home.add(Util.randD(-0.5, 0.5), 0, Util.randD(-0.5, 0.5));
+			Vec3 to = home.add(Util.randD(-reach, reach), 0, Util.randD(-reach, reach));
 			Actors.tp(l, e.getUUID(), to, 90 + Util.rand(-55, 55));
 			if (Util.randD(0, 1) < 0.25) {
 				Util.play(p, "minecraft:block.grass.step", "master", to, 0.7, 0.8);
@@ -626,15 +649,23 @@ final class Ch1 {
 					continue;
 				}
 				Vec3 c = g.position().add(0, 1, 0);
-				if (i != realIdx) {
-					Util.run(l, c, "particle minecraft:block{block_state:\"minecraft:hay_block\"} " + Util.n(c.x) + " " + Util.n(c.y) + " "
-							+ Util.n(c.z) + " 0.3 0.8 0.3 0 40 normal");
-					Actors.kill(l, g.getUUID());
-				} else {
-					Util.run(l, c, "particle minecraft:end_rod " + Util.n(c.x) + " " + Util.n(c.y + 0.5) + " " + Util.n(c.z) + " 0.3 0.6 0.3 0.02 20 normal");
-				}
+				Util.run(l, c, "particle minecraft:block{block_state:\"minecraft:hay_block\"} " + Util.n(c.x) + " " + Util.n(c.y) + " "
+						+ Util.n(c.z) + " 0.3 0.8 0.3 0 40 normal");
+				Actors.kill(l, g.getUUID());
 			}
+			GARDEN_IDS.clear();
+			GARDEN_HOME.clear();
 			Util.playHead(p, "minecraft:block.grass.break", "master", 1.2, 0.7);
+			gardenRound++;
+			if (gardenRound < 3) {
+				Util.bar(p, "§aВерно. Раунд " + (gardenRound + 1) + " из 3, пугала стали беспокойнее");
+				Util.later(50, () -> {
+					if (Story.step == GARDEN) {
+						spawnGarden(p);
+					}
+				});
+				return;
+			}
 			int t = Voice.lines(p, 15, 12, "C1_16");
 			Util.later(t, () -> {
 				give(p, "kolos");
@@ -642,9 +673,10 @@ final class Ch1 {
 			});
 		} else {
 			Voice.fx(p, "rasp", 1.0, 0.9);
+			Util.tryAs(p, "damage @s 4 minecraft:generic");
 			Util.runAs(p, "effect give @s minecraft:darkness 2 0 true");
 			Util.runAs(p, "effect give @s minecraft:blindness 1 0 true");
-			// пугала меняются местами, пока темно
+			Util.bar(p, "§cНе то. Пугала перемешались.");
 			Util.later(12, () -> {
 				List<Integer> order = new ArrayList<>();
 				for (int i = 0; i < GARDEN_HOME.size(); i++) {
@@ -673,11 +705,13 @@ final class Ch1 {
 			for (int k = 0; k < 4; k++) {
 				Story.mill[k] = Set1.Mill.TARGET[k];
 			}
-			while (Set1.Mill.correct() > 1) {
+			int guard = 0;
+			do {
 				for (int k = 0; k < 4; k++) {
 					Set1.Mill.press(Util.rand(0, 2));
 				}
-			}
+				guard++;
+			} while ((Set1.Mill.distance() < 5 || Set1.Mill.correct() > 0) && guard < 200);
 			Story.save(l.getServer());
 		}
 		Set1.Mill.paint(l);
@@ -736,6 +770,7 @@ final class Ch1 {
 		if (!near && p.position().distanceTo(v(Set1.MX, 1, -6)) < 14) {
 			near = true;
 			Voice.lines(p, 0, 10, "C1_17");
+			Util.later(40, () -> Util.bar(p, "§7На стене мельницы что-то выцарапано. Нажми на табличку."));
 		}
 		if (hatchOpen && !cellarSeen && inCellar(p)) {
 			cellarSeen = true;
@@ -800,13 +835,28 @@ final class Ch1 {
 		});
 	}
 
-	// ====== 5. Колодец ======
+	// ====== 5. Колодец: глубина по числам на трёх камнях ======
+
+	/** Нужное число меток: первое * второе - третье. */
+	static int wellDepth() {
+		return (int) (Set1.PLAQUE[0][2] * Set1.PLAQUE[1][2] - Set1.PLAQUE[2][2]);
+	}
 
 	private static void tickWell(ServerPlayer p) {
 		if (!near && p.position().distanceTo(v(Set1.WX, 1, Set1.WZ)) < 8) {
 			near = true;
 			Voice.lines(p, 0, 10, "C1_22");
+			Util.later(60, () -> {
+				Util.chat(p, "§7На вороте выцарапано: «Глубина равна первому числу, умноженному на второе, минус третье. Числа высечены на трёх камнях в поле: у шеста, у огорода и у амбара».");
+				Util.chat(p, "§7Крути ворот (нажимай на него), чтобы опустить ведро на метку, и поднимай рычагом справа.");
+			});
 		}
+	}
+
+	private static void resetBucket(ServerLevel l) {
+		wellClicks = 0;
+		Vec3 up = v(Set1.WX + 0.5, 3.2, Set1.WZ + 0.5);
+		Util.run(l, up, "tp @e[tag=wt_bucket,limit=1] " + Util.n(up.x) + " " + Util.n(up.y) + " " + Util.n(up.z));
 	}
 
 	private static void wellClick(ServerPlayer p) {
@@ -814,32 +864,56 @@ final class Ch1 {
 		if (Story.step != WELL || finishing) {
 			return;
 		}
+		if (wellClicks >= 10) {
+			Util.bar(p, "§7Дальше верёвки нет. Подними ведро рычагом.");
+			return;
+		}
 		wellClicks++;
-		Vec3 b = v(Set1.WX + 0.5, 3.2 - wellClicks * 1.6, Set1.WZ + 0.5);
+		Vec3 b = v(Set1.WX + 0.5, 3.2 - wellClicks * 0.8, Set1.WZ + 0.5);
 		Util.run(l, b, "tp @e[tag=wt_bucket,limit=1] " + Util.n(b.x) + " " + Util.n(b.y) + " " + Util.n(b.z));
 		Util.play(p, "minecraft:block.chain.step", "master", b, 1.2, 0.6);
-		Util.play(p, "minecraft:block.wooden_trapdoor.close", "master", b, 0.8, 0.5);
-		if (wellClicks < 3) {
-			Util.bar(p, "§7Ведро опускается... (" + wellClicks + "/3)");
+		Util.bar(p, "§7Метка " + wellClicks);
+	}
+
+	private static void wellUp(ServerPlayer p) {
+		ServerLevel l = lvl(p);
+		if (Story.step != WELL || finishing || wellClicks == 0) {
+			return;
+		}
+		int need = wellDepth();
+		if (wellClicks != need) {
+			Util.play(p, "minecraft:block.bucket.empty", "master", v(Set1.WX + 0.5, 1, Set1.WZ + 0.5), 1.2, 0.6);
+			Util.bar(p, wellClicks < need ? "§cВедро пустое: слишком мелко" : "§cВедро застряло в иле: слишком глубоко");
+			resetBucket(l);
 			return;
 		}
 		finishing = true;
-		Util.later(15, () -> Util.play(p, "minecraft:entity.player.splash", "master", v(Set1.WX + 0.5, -2, Set1.WZ + 0.5), 1.5, 0.6));
+		Util.play(p, "minecraft:entity.player.splash", "master", v(Set1.WX + 0.5, -2, Set1.WZ + 0.5), 1.5, 0.6);
 		Util.later(35, () -> {
 			Util.play(p, "minecraft:ambient.cave", "master", v(Set1.WX + 0.5, -3, Set1.WZ + 0.5), 1.4, 0.6);
 			int t = Voice.lines(p, 0, 15, "C1_23", "C1_24");
 			Util.later(t, () -> {
-				Vec3 up = v(Set1.WX + 0.5, 3.2, Set1.WZ + 0.5);
-				Util.run(l, up, "tp @e[tag=wt_bucket,limit=1] " + Util.n(up.x) + " " + Util.n(up.y) + " " + Util.n(up.z));
+				resetBucket(l);
 				give(p, "bucket");
 				Util.later(30, () -> complete(p));
 			});
 		});
 	}
 
+	private static void plaque(ServerPlayer p, Entity e) {
+		for (String t : e.entityTags()) {
+			if (t.startsWith("wt_plaque_")) {
+				int k = t.charAt(10) - '0';
+				Util.bar(p, "§7На камне выбито: §f" + (int) Set1.PLAQUE[k][2]);
+				Util.chat(p, "§7Камень " + (k + 1) + ": число §f" + (int) Set1.PLAQUE[k][2] + "§7 (порядок: у шеста, у огорода, у амбара).");
+				Util.play(p, "minecraft:block.stone.hit", "master", e.position(), 1.0, 0.8);
+			}
+		}
+	}
+
 	// ====== 6. Амбар ======
 
-	private static final double[][] WARDS = {{26.5, 17.5}, {34.5, 17.5}, {34.5, 26.5}};
+	private static final double[][] WARDS = {{26.5, 17.5}, {34.5, 17.5}, {34.5, 26.5}, {26.5, 26.5}, {30.5, 21.5}};
 
 	private static boolean inBarn(ServerPlayer p) {
 		double x = p.getX() - Story.cx;
@@ -851,7 +925,10 @@ final class Ch1 {
 		ServerLevel l = lvl(p);
 		Util.run(l, v(0, 0, 0), "fill " + bx(Set1.BX1) + " " + (Story.gy + 1) + " " + bz(21) + " " + bx(Set1.BX1) + " " + (Story.gy + 3) + " "
 				+ bz(23) + " minecraft:spruce_planks");
-		for (int k = Story.wards; k < 3; k++) {
+		for (int k = 0; k < WARDS.length; k++) {
+			if (Story.wasGiven("w" + k)) {
+				continue;
+			}
 			Vec3 w = v(WARDS[k][0], 1.0, WARDS[k][1]);
 			Util.run(l, w, "summon item_display " + Util.n(w.x) + " " + Util.n(w.y + 0.4) + " " + Util.n(w.z)
 					+ " {Tags:[\"wt_step\",\"wt_wardshow\",\"wt_wardshow_" + k + "\"],item:{id:\"minecraft:hay_block\",count:1},"
@@ -872,6 +949,7 @@ final class Ch1 {
 			Vec3 at = v(33.5, 1, 22.5);
 			reaper = Actors.ghost(l, at, "reaper", "wt_reaper", Cine.yaw(at, p.position()));
 			Util.play(p, "minecraft:entity.warden.emerge", "master", at, 0.8, 1.4);
+			Util.runAs(p, "effect give @s minecraft:darkness 6 0 true");
 			Voice.lines(p, 10, 10, "C1_26");
 			return;
 		}
@@ -898,7 +976,7 @@ final class Ch1 {
 			Util.bar(p, "§4Он дотянулся. Не отводи глаза!");
 			return;
 		}
-		double sp = 0.36;
+		double sp = 0.5;
 		Vec3 to = r.position().add(d.x / h * sp, 0, d.z / h * sp);
 		double rx = Math.max(Story.cx + Set1.BX0 + 1.3, Math.min(Story.cx + Set1.BX1 - 0.3, to.x));
 		double rz = Math.max(Story.cz + Set1.BZ0 + 1.3, Math.min(Story.cz + Set1.BZ1 - 0.3, to.z));
@@ -922,14 +1000,20 @@ final class Ch1 {
 		}
 		Util.tryRun(l, e.position(), "kill @e[tag=wt_wardshow_" + k + "]");
 		Util.tryRun(l, e.position(), "kill @e[tag=wt_ward_" + k + "]");
-		Story.wards++;
+		Story.markGiven("w" + k);
+		int got = 0;
+		for (int i = 0; i < WARDS.length; i++) {
+			got += Story.wasGiven("w" + i) ? 1 : 0;
+		}
+		Story.wards = got;
 		Story.save(l.getServer());
 		Util.playHead(p, "minecraft:block.grass.break", "master", 1.0, 1.2);
-		if (Story.wards == 1) {
+		Util.bar(p, "§eОберегов: " + got + " из " + WARDS.length);
+		if (got == 1) {
 			Voice.line(p, "C1_27");
-		} else if (Story.wards == 2) {
+		} else if (got == 3) {
 			Voice.line(p, "C1_28");
-		} else if (Story.wards >= 3) {
+		} else if (got >= WARDS.length) {
 			finishing = true;
 			Voice.line(p, "C1_29");
 			Util.run(l, v(0, 0, 0), "fill " + bx(Set1.BX1) + " " + (Story.gy + 1) + " " + bz(21) + " " + bx(Set1.BX1) + " " + (Story.gy + 3) + " "
@@ -951,7 +1035,9 @@ final class Ch1 {
 	// ====== 7. Погоня за вороном ======
 
 	private static final double[][] RAVEN_PATH = {{40, 2.5, 14}, {44, 3, -12}, {36, 3.5, -36}, {12, 3, -42}, {-14, 3, -40},
-			{-42, 3, -28}, {-44, 3, 6}, {-34, 3.5, 34}, {-4, 3, 44}, {24, 3, 40}, {14, 2.5, 10}, {0.5, 4.1, 1.5}};
+			{-42, 3, -28}, {-44, 3, 6}, {-34, 3.5, 34}, {-4, 3, 44}, {24, 3, 40}, {14, 2.5, 10}, {-10, 3, -20}, {-30, 3, -4},
+			{-46, 3, 24}, {-20, 3, 40}, {10, 3, 30}, {44, 3, 36}, {46, 3, 4}, {30, 3, -26}, {4, 3, -44}, {-26, 3, -14},
+			{-6, 3, 6}, {0.5, 4.1, 1.5}};
 
 	private static void introRaven(ServerPlayer p) {
 		ServerLevel l = lvl(p);
@@ -960,6 +1046,8 @@ final class Ch1 {
 		Util.play(p, "minecraft:entity.parrot.ambient", "master", at, 1.4, 0.5);
 		Voice.line(p, "C1_30");
 		ravenWp = 0;
+		ravenHold = 0;
+		ravenCool = 0;
 	}
 
 	private static void tickRaven(ServerPlayer p) {
@@ -970,7 +1058,8 @@ final class Ch1 {
 			return;
 		}
 		double dist = Math.hypot(r.getX() - p.getX(), r.getZ() - p.getZ());
-		if (dist < 2.6 && Math.abs(r.getY() - p.getY()) < 3.5) {
+		boolean see = dist < 16 && Gaze.looking(p, r, 0.9);
+		if (dist < 2.6 && Math.abs(r.getY() - p.getY()) < 3.5 && (see || ravenHold > 0 || Selftest.enabled())) {
 			finishing = true;
 			Util.run(l, r.position(), "particle minecraft:cloud " + Util.n(r.getX()) + " " + Util.n(r.getY()) + " " + Util.n(r.getZ())
 					+ " 0.3 0.3 0.3 0.02 15 normal");
@@ -981,13 +1070,28 @@ final class Ch1 {
 			Util.later(t, () -> complete(p));
 			return;
 		}
+		if (see && Util.now >= ravenCool) {
+			ravenHold++;
+			if (ravenHold == 1) {
+				Util.run(l, r.position(), "particle minecraft:end_rod " + Util.n(r.getX()) + " " + Util.n(r.getY() + 0.4) + " " + Util.n(r.getZ())
+						+ " 0.2 0.2 0.2 0.01 6 normal");
+			}
+			if (ravenHold <= 60) {
+				return;                      // ворон замер, пока на него смотрят (до трёх секунд)
+			}
+			ravenHold = 0;
+			ravenCool = Util.now + 60;       // вырвался: две секунды взгляд на него не действует
+			Util.bar(p, "§cВорон вырвался!");
+		} else if (!see) {
+			ravenHold = 0;
+		}
 		if (ravenWp >= RAVEN_PATH.length) {
 			if (Util.now % 40 == 0) {
 				Util.play(p, "minecraft:entity.parrot.ambient", "master", r.position(), 1.0, 0.6);
 			}
 			return;
 		}
-		if (dist > 18) {
+		if (dist > 20) {
 			if (Util.now % 40 == 0) {
 				Util.play(p, "minecraft:entity.parrot.ambient", "master", r.position(), 1.4, 0.5);
 			}
@@ -997,7 +1101,7 @@ final class Ch1 {
 		Vec3 to = v(w[0], w[1], w[2]);
 		Vec3 d = to.subtract(r.position());
 		double len = d.length();
-		double sp = dist < 6 ? 0.3 : 0.24;
+		double sp = dist < 7 ? 0.34 : 0.28;
 		if (len < sp) {
 			ravenWp++;
 			return;
@@ -1062,11 +1166,22 @@ final class Ch1 {
 		if (!near && p.position().distanceTo(v(0.5, 1, Set1.PILLAR_Z)) < 16) {
 			near = true;
 			Voice.lines(p, 0, 10, "C1_33");
+			Util.later(40, () -> Util.bar(p, "§7На камне у ворот есть надпись. Нажми на неё."));
 		}
 	}
 
+	/** Какой знак в руке (индекс в SYMBOLS) или -1. */
+	private static int heldSymbol(ServerPlayer p) {
+		String n = p.getMainHandItem().getHoverName().getString();
+		for (int i = 0; i < SYMBOLS.length; i++) {
+			if (nameOf(SYMBOLS[i]).equals(n)) {
+				return i;
+			}
+		}
+		return -1;
+	}
+
 	private static void pillarClick(ServerPlayer p, Entity e) {
-		ServerLevel l = lvl(p);
 		if (Story.step != GATE || finishing) {
 			return;
 		}
@@ -1079,31 +1194,45 @@ final class Ch1 {
 		if (k < 0 || pillarSymbol(k) >= 0) {
 			return;
 		}
-		int sym = -1;
-		for (int i = 0; i < SYMBOLS.length; i++) {
-			boolean used = false;
-			for (int j = 0; j < 4; j++) {
-				used |= pillarSymbol(j) == i;
-			}
-			if (!used && has(p, SYMBOLS[i])) {
-				sym = i;
-				break;
-			}
-		}
+		int sym = heldSymbol(p);
 		if (sym < 0) {
-			Util.bar(p, "§7Нужен знак. Знаки: Колос, Кукла, Ведро, Пуговица");
+			Util.bar(p, "§7Возьми знак в руку (Колос, Кукла, Ведро или Пуговица)");
 			return;
 		}
-		find(p, SYMBOLS[sym]).shrink(1);
-		Story.markGiven("p" + k + ":" + SYMBOLS[sym]);
+		placeSymbol(p, k, SYMBOLS[sym]);
+	}
+
+	/** Положить знак на столб k. Верно только знак, стоящий по надписи слева направо: Колос, Кукла, Ведро, Пуговица. */
+	static void placeSymbol(ServerPlayer p, int k, String id) {
+		ServerLevel l = lvl(p);
+		Vec3 at = v(Set1.PILLAR_X[k] + 0.5, 2, Set1.PILLAR_Z + 0.5);
+		if (!SYMBOLS[k].equals(id)) {
+			Util.play(p, "minecraft:block.anvil.land", "master", at, 1.0, 0.6);
+			Util.run(l, at, "particle minecraft:smoke " + Util.n(at.x) + " " + Util.n(at.y + 1) + " " + Util.n(at.z) + " 0.3 0.5 0.3 0.02 25 normal");
+			Util.tryAs(p, "damage @s 3 minecraft:generic");
+			Util.runAs(p, "effect give @s minecraft:darkness 3 0 true");
+			Util.bar(p, "§cСтолб отвергает знак. Перечитай надпись над воротами.");
+			return;
+		}
+		ItemStack st = find(p, id);
+		if (st.isEmpty()) {
+			return;
+		}
+		st.shrink(1);
+		Story.markGiven("p" + k + ":" + id);
 		Story.pillars++;
 		Story.save(l.getServer());
-		showSymbol(l, k, sym);
-		Util.play(p, "minecraft:block.note_block.chime", "master", e.position(), 1.4, 0.6 + 0.2 * Story.pillars);
+		showSymbol(l, k, k);
+		Util.play(p, "minecraft:block.note_block.chime", "master", at, 1.4, 0.6 + 0.2 * Story.pillars);
 		if (Story.pillars >= 4) {
 			finishing = true;
 			Util.later(30, () -> gateScene(p));
 		}
+	}
+
+	private static void gateNote(ServerPlayer p) {
+		Util.chat(p, "§7Над воротами высечено: «Слева направо: то, что кормит. То, что согревает сердце. То, что поит. То, что смотрит.»");
+		Util.bar(p, "§7Знак берут в руку и нажимают на столб");
 	}
 
 	private static void gateScene(ServerPlayer p) {
@@ -1138,7 +1267,7 @@ final class Ch1 {
 
 	// ====== 9. Босс: Жнец у ворот ======
 
-	static final double BOSS_HP = 120;
+	static final double BOSS_HP = 260;
 
 	private static void introBoss(ServerPlayer p) {
 		ServerLevel l = lvl(p);
@@ -1174,26 +1303,37 @@ final class Ch1 {
 		}
 		Heart.tick(p, Math.max(0, 1.0 - e.distanceTo(p) / 24.0), 0);
 		double f = hp / BOSS_HP;
-		if (bossPhase == 1 && f < 0.66) {
+		if (bossPhase == 1 && f < 0.75) {
 			bossPhase = 2;
 			Voice.line(p, "C1_40");
-			for (int i = 0; i < 3; i++) {
-				double a = i * 2.1;
-				Actors.shadow(l, new Vec3(p.getX() + Math.cos(a) * 9, Story.gy + 1, p.getZ() + Math.sin(a) * 9));
-			}
+			addShadows(p, 3);
 		}
-		if (bossPhase == 2 && f < 0.33) {
+		if (bossPhase == 2 && f < 0.5) {
 			bossPhase = 3;
-			Voice.line(p, "C1_41");
-			Util.run(l, e.position(), "attribute " + boss + " minecraft:movement_speed base set 0.37");
-			nextBlink = Util.now + 200;
+			Util.run(l, e.position(), "attribute " + boss + " minecraft:movement_speed base set 0.34");
+			addShadows(p, 4);
 		}
-		if (bossPhase == 3 && Util.now >= nextBlink) {
-			nextBlink = Util.now + 300;
+		if (bossPhase == 3 && f < 0.25) {
+			bossPhase = 4;
+			Voice.line(p, "C1_41");
+			Util.run(l, e.position(), "attribute " + boss + " minecraft:movement_speed base set 0.4");
+			addShadows(p, 4);
+			nextBlink = Util.now + 100;
+		}
+		if (bossPhase == 4 && Util.now >= nextBlink) {
+			nextBlink = Util.now + 220;
 			Vec3 behind = p.position().add(Util.backDir(p).scale(3.0));
 			Actors.tp(l, boss, behind, Cine.yaw(behind, p.position()));
 			Util.runAs(p, "effect give @s minecraft:darkness 3 0 true");
 			Util.playHead(p, "minecraft:entity.warden.heartbeat", "master", 2.0, 0.8);
+		}
+	}
+
+	private static void addShadows(ServerPlayer p, int n) {
+		ServerLevel l = lvl(p);
+		for (int i = 0; i < n; i++) {
+			double a = i * (Math.PI * 2 / n);
+			Actors.shadow(l, new Vec3(p.getX() + Math.cos(a) * 9, Story.gy + 1, p.getZ() + Math.sin(a) * 9));
 		}
 	}
 
@@ -1258,6 +1398,23 @@ final class Ch1 {
 			wellClick(p);
 			return true;
 		}
+		if (t.contains("wt_wellup")) {
+			wellUp(p);
+			return true;
+		}
+		if (t.contains("wt_plaque")) {
+			plaque(p, e);
+			return true;
+		}
+		if (t.contains("wt_note_mill")) {
+			Util.chat(p, "§7На стене выцарапано: «Над крышей солнце. Справа трава после дождя. Внизу вода колодца. Слева то, что осталось на жатве.»");
+			Util.bar(p, "§7Лопасти: верх, право, низ, лево");
+			return true;
+		}
+		if (t.contains("wt_gatenote")) {
+			gateNote(p);
+			return true;
+		}
 		if (t.contains("wt_ward")) {
 			wardClick(p, e);
 			return true;
@@ -1280,7 +1437,8 @@ final class Ch1 {
 			gardenHit(p, e);
 			return true;
 		}
-		if (t.contains("wt_well") || t.contains("wt_ward") || t.contains("wt_pillar") || t.contains("wt_doll")) {
+		if (t.contains("wt_well") || t.contains("wt_wellup") || t.contains("wt_plaque") || t.contains("wt_note_mill") || t.contains("wt_gatenote")
+				|| t.contains("wt_ward") || t.contains("wt_pillar") || t.contains("wt_doll")) {
 			return onUse(p, e);
 		}
 		return t.contains("wt_actor") || t.contains("wt_prop");
@@ -1319,7 +1477,12 @@ final class Ch1 {
 			}
 			case WELL -> give(p, "bucket");
 			case BARN -> {
-				Story.wards = 3;
+				for (int i = 0; i < WARDS.length; i++) {
+					if (!Story.wasGiven("w" + i)) {
+						Story.markGiven("w" + i);
+					}
+				}
+				Story.wards = WARDS.length;
 				give(p, "ward");
 			}
 			case RAVEN -> give(p, "button");
@@ -1360,6 +1523,14 @@ final class Ch1 {
 
 	static UUID reaperId() {
 		return reaper;
+	}
+
+	static int gardenRound() {
+		return gardenRound;
+	}
+
+	static int wellClicks() {
+		return wellClicks;
 	}
 
 	static boolean hatchOpen() {

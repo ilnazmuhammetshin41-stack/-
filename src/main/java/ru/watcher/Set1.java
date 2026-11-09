@@ -31,7 +31,9 @@ final class Set1 {
 	static final int[] PILLAR_X = {-7, -4, 4, 7};
 	static final int PILLAR_Z = -48;
 	/** Огород пугал: места пугал (смотрят на запад, к полю). */
-	static final double[][] GARDEN = {{24.5, -9.5}, {27.5, -12.5}, {31.0, -12.5}, {34.0, -9.5}, {29.2, -5.5}};
+	static final double[][] GARDEN = {{23.5, -12.5}, {27.5, -12.5}, {31.5, -12.5}, {35.0, -12.5}, {23.5, -8.0}, {27.5, -8.0}, {31.5, -8.0}, {35.0, -8.0}};
+	/** Камни с числами на поле (x, z, число): глубина колодца = первое * второе - третье. */
+	static final double[][] PLAQUE = {{-6.5, 5.5, 2}, {24.5, -1.5, 4}, {22.5, 13.5, 3}};
 
 	private static boolean building = false;
 
@@ -162,12 +164,7 @@ final class Set1 {
 		fill(l, -25, 1, -10, -25, 2, -10, "minecraft:air");
 		set(l, -28, 0, -10, "minecraft:iron_trapdoor[half=top,facing=north]");
 		fill(l, -28, -4, -11, -28, -1, -11, "minecraft:stone_bricks");
-		// крест цветов на южной стене (подсказка для лопастей) и рычаги под ним
-		set(l, -28, 4, -7, "minecraft:black_wool");
-		set(l, -28, 5, -7, "minecraft:red_wool");
-		set(l, -27, 4, -7, "minecraft:yellow_wool");
-		set(l, -28, 3, -7, "minecraft:blue_wool");
-		set(l, -29, 4, -7, "minecraft:lime_wool");
+		// рычаги на южной стене (цвета для лопастей закодированы в надписи, которую нужно прочесть)
 		for (int x : LEVER_X) {
 			set(l, x, 1, -6, "minecraft:lever[face=wall,facing=south]");
 		}
@@ -267,6 +264,31 @@ final class Set1 {
 		Vec3 crank = v(WX + 0.5, 1, WZ + 0.5);
 		Util.run(l, crank, "summon interaction " + Util.n(crank.x) + " " + Util.n(crank.y) + " " + Util.n(crank.z)
 				+ " {Tags:[\"wt_prop\",\"wt_well\"],width:1.6f,height:2.6f,response:1b}");
+		// камни с числами для колодца
+		for (int k = 0; k < PLAQUE.length; k++) {
+			Vec3 pq = v(PLAQUE[k][0], 0, PLAQUE[k][1]);
+			Util.run(l, pq, "summon block_display " + Util.n(pq.x - 0.35) + " " + Util.n(pq.y + 1) + " " + Util.n(pq.z - 0.35)
+					+ " {Tags:[\"wt_prop\"],block_state:{Name:\"minecraft:chiseled_stone_bricks\"},brightness:{block:8,sky:4},"
+					+ "transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[0.7f,1.1f,0.7f],translation:[0f,0f,0f]}}");
+			Util.run(l, pq, "summon interaction " + Util.n(pq.x) + " " + Util.n(pq.y + 1) + " " + Util.n(pq.z)
+					+ " {Tags:[\"wt_prop\",\"wt_plaque\",\"wt_plaque_" + k + "\"],width:1.1f,height:1.4f,response:1b}");
+		}
+		// рычаг подъёма ведра, надпись у мельницы и надпись над воротами
+		Vec3 up = v(WX + 2.4, 1, WZ + 0.5);
+		Util.run(l, up, "summon block_display " + Util.n(up.x - 0.15) + " " + Util.n(up.y) + " " + Util.n(up.z - 0.15)
+				+ " {Tags:[\"wt_prop\"],block_state:{Name:\"minecraft:dark_oak_log\"},transformation:{left_rotation:[0f,0f,0f,1f],"
+				+ "right_rotation:[0f,0f,0f,1f],scale:[0.3f,1.2f,0.3f],translation:[0f,0f,0f]}}");
+		Util.run(l, up, "summon interaction " + Util.n(up.x) + " " + Util.n(up.y) + " " + Util.n(up.z)
+				+ " {Tags:[\"wt_prop\",\"wt_wellup\"],width:0.9f,height:1.4f,response:1b}");
+		Vec3 nm = v(MX + 3.0, 1, -6.4);
+		Util.run(l, nm, "summon interaction " + Util.n(nm.x) + " " + Util.n(nm.y) + " " + Util.n(nm.z)
+				+ " {Tags:[\"wt_prop\",\"wt_note_mill\"],width:1.0f,height:1.6f,response:1b}");
+		Util.run(l, nm, "summon block_display " + Util.n(nm.x - 0.3) + " " + Util.n(nm.y + 0.4) + " " + Util.n(nm.z - 0.1)
+				+ " {Tags:[\"wt_prop\"],block_state:{Name:\"minecraft:oak_wall_sign\",Properties:{facing:\"south\"}},transformation:{left_rotation:[0f,0f,0f,1f],"
+				+ "right_rotation:[0f,0f,0f,1f],scale:[0.8f,0.8f,0.1f],translation:[0f,0f,0f]}}");
+		Vec3 gn = v(0.5, 1, -46.5);
+		Util.run(l, gn, "summon interaction " + Util.n(gn.x) + " " + Util.n(gn.y) + " " + Util.n(gn.z)
+				+ " {Tags:[\"wt_prop\",\"wt_gatenote\"],width:0.9f,height:1.6f,response:1b}");
 		// столбы у ворот: невидимые «кнопки» для знаков
 		for (int k = 0; k < 4; k++) {
 			Vec3 pc = v(PILLAR_X[k] + 0.5, 0.9, PILLAR_Z + 0.5);
@@ -279,7 +301,7 @@ final class Set1 {
 	/** Лопасти мельницы: состояние цветов и обновление кончиков. */
 	static final class Mill {
 		static final String[] WOOL = {"red_wool", "yellow_wool", "blue_wool", "lime_wool"};
-		static final int[] TARGET = {0, 1, 2, 3};
+		static final int[] TARGET = {1, 3, 2, 0};      // верх жёлтый, право зелёный, низ синий, лево красный
 		private static final double[][] TIP = {{0, 4}, {4, 0}, {0, -4}, {-4, 0}};
 
 		private Mill() {}
@@ -327,37 +349,49 @@ final class Set1 {
 			}
 		}
 
-		/** Какой рычаг жать следующим (кратчайший путь до ответа), -1 если уже решено. */
-		static int nextLever() {
+		/** Поиск кратчайшего решения: {первый рычаг, число нажатий}; {-1, 0}, если уже решено. */
+		static int[] bfs() {
 			if (solved()) {
-				return -1;
+				return new int[] {-1, 0};
 			}
-			java.util.Map<String, Integer> first = new java.util.HashMap<>();
+			java.util.Map<String, int[]> seen = new java.util.HashMap<>();
 			java.util.ArrayDeque<int[]> q = new java.util.ArrayDeque<>();
 			int[] start = Story.mill.clone();
+			seen.put(java.util.Arrays.toString(start), new int[] {-1, 0});
 			q.add(start);
-			first.put(java.util.Arrays.toString(start), -1);
-			while (!q.isEmpty()) {
-				int[] cur = q.poll();
-				for (int lv = 0; lv < 3; lv++) {
-					int[] save = Story.mill.clone();
-					System.arraycopy(cur, 0, Story.mill, 0, 4);
-					press(lv);
-					int[] nxt = Story.mill.clone();
-					System.arraycopy(save, 0, Story.mill, 0, 4);
-					String key = java.util.Arrays.toString(nxt);
-					if (first.containsKey(key)) {
-						continue;
+			int[] keep = Story.mill.clone();
+			try {
+				while (!q.isEmpty()) {
+					int[] cur = q.poll();
+					int[] info = seen.get(java.util.Arrays.toString(cur));
+					for (int lv = 0; lv < 3; lv++) {
+						System.arraycopy(cur, 0, Story.mill, 0, 4);
+						press(lv);
+						int[] nxt = Story.mill.clone();
+						String key = java.util.Arrays.toString(nxt);
+						if (seen.containsKey(key)) {
+							continue;
+						}
+						int[] rec = new int[] {info[0] < 0 ? lv : info[0], info[1] + 1};
+						seen.put(key, rec);
+						if (java.util.Arrays.equals(nxt, TARGET)) {
+							return rec;
+						}
+						q.add(nxt);
 					}
-					int f = first.get(java.util.Arrays.toString(cur));
-					first.put(key, f < 0 ? lv : f);
-					if (java.util.Arrays.equals(nxt, TARGET)) {
-						return f < 0 ? lv : f;
-					}
-					q.add(nxt);
 				}
+			} finally {
+				System.arraycopy(keep, 0, Story.mill, 0, 4);
 			}
-			return 0;
+			return new int[] {0, 0};
+		}
+
+		static int nextLever() {
+			return bfs()[0];
+		}
+
+		static int distance() {
+			return bfs()[1];
 		}
 
 		/** Перекрасить кончики лопастей по Story.mill. */
