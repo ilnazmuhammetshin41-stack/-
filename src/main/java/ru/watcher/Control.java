@@ -13,7 +13,7 @@ final class Control {
 	static final String HELP = String.join("\n",
 			"§6Алмазный челлендж. Команды: /challenge, /gear, /scare ... (или /wt команда, или !команда в чате Twitch, только владелец)",
 			"§echallenge §f(статус)   §echallenge restart §f новый челлендж   §echallenge stop §f остановить   §echallenge set §fалмазы минуты   §egear §f выдать снаряжение снова",
-			"§escare §fphone | face | figure | turn | random   §ewhisper §f[1..6 | ruslan]   §evoice §fID   §efx §fимя   §eevent §f[имя]   §eheart §f0..1",
+			"§escare §fphone | face | beer | figure | turn | random   §ewhisper §f[1..6 | ruslan]   §evoice §fID   §efx §fимя   §eevent §f[имя]   §eheart §f0..1",
 			"§7Ответы на вопросы (число алмазов и минут) пиши в чат; из Twitch то же с «!», например !64");
 
 	private static final java.util.Set<String> QUIET = java.util.Set.of("event", "fx", "voice", "whisper", "scare", "turn", "heart", "gear");
@@ -83,6 +83,7 @@ final class Control {
 				switch (a1) {
 					case "phone" -> Scare.phone(p);
 					case "face", "photo" -> Scare.face(p);
+					case "beer", "пиво" -> Scare.beer(p);
 					case "figure" -> Scare.figure(p);
 					case "turn" -> Scare.dontTurn(p);
 					default -> Scare.random(p);

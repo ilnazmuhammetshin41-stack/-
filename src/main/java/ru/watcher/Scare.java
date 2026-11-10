@@ -30,6 +30,12 @@ final class Scare {
 		Voice.fx(p, "scream_face", 1.0, 1.0);
 	}
 
+	/** Две кружки пива на весь экран и голос девочки: «Ух, щас бы пивка нефильтрованного». */
+	static void beer(ServerPlayer p) {
+		overlay(p, "beer", Voice.fxTicks("beer"));
+		Voice.fx(p, "beer", 1.0, 1.0);
+	}
+
 	/** Пугало в упор перед лицом, рык, и пропадает. */
 	static void figure(ServerPlayer p) {
 		ServerLevel level = (ServerLevel) p.level();
@@ -46,12 +52,14 @@ final class Scare {
 	/** Случайный скример: фигура, телефон или фото. */
 	static void random(ServerPlayer p) {
 		int r = ThreadLocalRandom.current().nextInt(100);
-		if (r < 40) {
+		if (r < 30) {
 			figure(p);
-		} else if (r < 70) {
+		} else if (r < 55) {
 			phone(p);
-		} else {
+		} else if (r < 80) {
 			face(p);
+		} else {
+			beer(p);
 		}
 	}
 

@@ -33,7 +33,7 @@ final class Cmds {
 
 	static {
 		OPTIONS.put("challenge", List.of("restart", "stop", "status", "set"));
-		OPTIONS.put("scare", List.of("phone", "face", "figure", "turn", "random"));
+		OPTIONS.put("scare", List.of("phone", "face", "beer", "figure", "turn", "random"));
 		OPTIONS.put("whisper", List.of("1", "2", "3", "4", "5", "6", "ruslan"));
 		OPTIONS.put("voice", new ArrayList<>(Lines.ALL.keySet()));
 		OPTIONS.put("fx", new ArrayList<>(Lines.FX.keySet()));

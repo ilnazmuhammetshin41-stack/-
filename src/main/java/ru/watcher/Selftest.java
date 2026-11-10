@@ -83,6 +83,7 @@ final class Selftest {
 		ServerLevel level = s.overworld();
 		check("картинка телефона", exists("/assets/thewatcher/textures/misc/phone.png"));
 		check("картинка фото", exists("/assets/thewatcher/textures/misc/face.png"));
+		check("картинка пива", exists("/assets/thewatcher/textures/misc/beer.png"));
 		String sounds = resource("/assets/thewatcher/sounds.json");
 		for (String fx : Lines.FX.keySet()) {
 			check("звук fx " + fx, exists("/assets/thewatcher/sounds/fx/" + fx + ".ogg") && sounds != null && sounds.contains("\"fx." + fx + "\""));
@@ -173,6 +174,7 @@ final class Selftest {
 		Scare.phone(fp);
 		check("скример на весь экран надет", fp.getItemBySlot(EquipmentSlot.HEAD).is(Items.PAPER));
 		Scare.face(fp);
+		Scare.beer(fp);
 		Scare.figure(fp);
 		Scare.random(fp);
 		for (String name : Ambient.NAMES.split(" ")) {
@@ -183,7 +185,7 @@ final class Selftest {
 			}
 		}
 		String[] cmds = {"help", "status", "challenge", "gear", "event", "event footsteps", "whisper", "whisper ruslan", "whisper 3",
-				"voice S3_01", "voice NO_DIE", "fx roar", "fx phone", "heart 0.5 1", "scare phone", "scare face", "scare figure",
+				"voice S3_01", "voice NO_DIE", "fx roar", "fx phone", "heart 0.5 1", "scare phone", "scare face", "scare beer", "scare figure",
 				"scare random", "turn", "nonsense"};
 		for (String c : cmds) {
 			try {

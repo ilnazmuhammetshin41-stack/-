@@ -511,5 +511,14 @@
    }
   ],
   "subtitle": "thewatcher.fx"
+ },
+ "fx.beer": {
+  "sounds": [
+   {
+    "name": "thewatcher:fx/beer",
+    "preload": true
+   }
+  ],
+  "subtitle": "thewatcher.fx"
  }
 }
