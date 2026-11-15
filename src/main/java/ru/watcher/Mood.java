@@ -183,9 +183,10 @@ final class Mood {
 	// ====== Появление и имя ======
 
 	static Entity find(ServerLevel level) {
-		for (Entity e : level.getEntitiesOfClass(Entity.class, new net.minecraft.world.phys.AABB(-30000000, -64, -30000000, 30000000, 400, 30000000),
-				x -> x.entityTags().contains(TAG))) {
-			return e;
+		for (Entity e : level.getAllEntities()) {
+			if (e.entityTags().contains(TAG)) {
+				return e;
+			}
 		}
 		return null;
 	}
@@ -256,7 +257,7 @@ final class Mood {
 		Util.tryRun(level, at, "scoreboard objectives remove " + SIDE);
 		Util.run(level, at, "scoreboard objectives add " + SIDE + " dummy {text:\"" + Util.esc(name) + "\",color:\"gold\",bold:true}");
 		for (int i = 0; i < lines.length; i++) {
-			String entry = lines[i] + "§" + Integer.toHexString(i);          // уникальный хвост, чтобы одинаковые строки не склеились
+			String entry = (lines[i] + "§" + Integer.toHexString(i)).replace(' ', '\u00a0');          // уникальный хвост, чтобы одинаковые строки не склеились
 			Util.run(level, at, "scoreboard players set " + entry + " " + SIDE + " " + (lines.length - i));
 		}
 		Util.run(level, at, "scoreboard objectives setdisplay sidebar " + SIDE);
