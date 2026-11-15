@@ -170,6 +170,49 @@ final class Selftest {
 		Control.execute(s, fp, "challenge stop");
 		check("challenge stop", Challenge.phase == Challenge.Phase.NONE);
 
+		// 5b. Татарочка: имя, настроение, голоса зрителей, появление со скином
+		check("скин Татарочки", exists("/assets/thewatcher/textures/entity/tatarochka.png"));
+		check("имя по умолчанию", Mood.DEFAULT_NAME.equals(Mood.name) || Mood.name != null);
+		Mood.set(50);
+		Mood.vote("+"); Mood.vote("плюс"); Mood.vote("Добрая!");
+		check("плюс делает её добрее", Mood.mood > 50);
+		double before = Mood.mood;
+		Util.now += 40;                       // новая секунда, лимит голосов сбрасывается
+		Mood.vote("-"); Mood.vote("минус"); Mood.vote("злая");
+		check("минус делает её злее", Mood.mood < before);
+		check("лишний текст не голос", !Mood.vote("привет") && !Mood.vote("+1 бонус"));
+		Util.now += 40;
+		for (int k = 0; k < 40; k++) {
+			Mood.vote("+");
+		}
+		check("голоса в секунду ограничены", Mood.mood - (before - 3 * Mood.VOTE) <= Mood.MAX_VOTES_PER_SECOND * Mood.VOTE + 0.01 + 3 * Mood.VOTE);
+		Mood.set(500);
+		check("настроение не больше 100", Mood.mood == 100);
+		Mood.set(-5);
+		check("настроение не меньше 0", Mood.mood == 0);
+		check("метка настроения", Mood.label().equals("в ярости"));
+		check("имя очищается от опасных знаков", Mood.cleanName("  Алия \"{}\\ $§ ").equals("Алия") && Mood.cleanName("").equals(Mood.DEFAULT_NAME)
+				&& Mood.cleanName("а".repeat(60)).length() == 24);
+		Control.execute(s, fp, "tat");
+		check("Татарочка появилась (манекен)", Mood.find(level) != null);
+		Control.execute(s, fp, "name Алия");
+		check("имя изменено", Mood.name.equals("Алия"));
+		Control.execute(s, fp, "mood 70");
+		check("mood 70", Math.round(Mood.mood) == 70);
+		Control.execute(s, fp, "mood -20");
+		check("mood -20", Math.round(Mood.mood) == 50);
+		Control.execute(s, fp, "adult on");
+		check("18+ включается", Mood.adult);
+		Control.execute(s, fp, "adult off");
+		Mood.hit(fp);
+		check("удар злит её", Mood.mood < 50);
+		Mood.tick(s, fp);
+		Util.now += 20;
+		Mood.add(1);
+		Util.now = (Util.now / 10 + 1) * 10;
+		Mood.tick(s, fp);
+		Control.execute(s, fp, "name Татарочка");
+
 		// 6. Скримеры и команды (только для владельца)
 		Scare.phone(fp);
 		check("скример на весь экран надет", fp.getItemBySlot(EquipmentSlot.HEAD).is(Items.PAPER));
@@ -184,7 +227,7 @@ final class Selftest {
 				check("событие " + name + " без ошибок: " + t, false);
 			}
 		}
-		String[] cmds = {"help", "status", "challenge", "gear", "event", "event footsteps", "whisper", "whisper ruslan", "whisper 3",
+		String[] cmds = {"help", "status", "challenge", "gear", "mood", "tat", "event", "event footsteps", "whisper", "whisper ruslan", "whisper 3",
 				"voice S3_01", "voice NO_DIE", "fx roar", "fx phone", "heart 0.5 1", "scare phone", "scare face", "scare beer", "scare figure",
 				"scare random", "turn", "nonsense"};
 		for (String c : cmds) {

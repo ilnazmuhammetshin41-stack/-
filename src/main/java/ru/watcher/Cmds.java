@@ -26,13 +26,16 @@ final class Cmds {
 	static final Map<String, List<String>> OPTIONS = new LinkedHashMap<>();
 
 	/** Команды, которые доступны отдельно, сразу после слэша. */
-	static final String[] TOP = {"challenge", "gear", "scare", "whisper", "voice", "fx", "event", "heart"};
+	static final String[] TOP = {"challenge", "gear", "tat", "name", "mood", "adult", "scare", "whisper", "voice", "fx", "event", "heart"};
 
 	/** Всё, что понимает /wt. */
 	static final List<String> EVERYTHING = new ArrayList<>(List.of(TOP));
 
 	static {
 		OPTIONS.put("challenge", List.of("restart", "stop", "status", "set"));
+		OPTIONS.put("tat", List.of("name"));
+		OPTIONS.put("mood", List.of("10", "30", "50", "70", "90", "+10", "-10"));
+		OPTIONS.put("adult", List.of("on", "off"));
 		OPTIONS.put("scare", List.of("phone", "face", "beer", "figure", "turn", "random"));
 		OPTIONS.put("whisper", List.of("1", "2", "3", "4", "5", "6", "ruslan"));
 		OPTIONS.put("voice", new ArrayList<>(Lines.ALL.keySet()));

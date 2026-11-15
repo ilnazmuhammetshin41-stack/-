@@ -12,11 +12,11 @@ final class Control {
 
 	static final String HELP = String.join("\n",
 			"§6Алмазный челлендж. Команды: /challenge, /gear, /scare ... (или /wt команда, или !команда в чате Twitch, только владелец)",
-			"§echallenge §f(статус)   §echallenge restart §f новый челлендж   §echallenge stop §f остановить   §echallenge set §fалмазы минуты   §egear §f выдать снаряжение снова",
+			"§etat §f появится   §etat name §fИмя / §ename §fИмя   §emood §f[70 | +10 | -10]   §eadult §fon|off (18+)\n§echallenge §f(статус)   §echallenge restart §f новый челлендж   §echallenge stop §f остановить   §echallenge set §fалмазы минуты   §egear §f выдать снаряжение снова",
 			"§escare §fphone | face | beer | figure | turn | random   §ewhisper §f[1..6 | ruslan]   §evoice §fID   §efx §fимя   §eevent §f[имя]   §eheart §f0..1",
 			"§7Ответы на вопросы (число алмазов и минут) пиши в чат; из Twitch то же с «!», например !64");
 
-	private static final java.util.Set<String> QUIET = java.util.Set.of("event", "fx", "voice", "whisper", "scare", "turn", "heart", "gear");
+	private static final java.util.Set<String> QUIET = java.util.Set.of("event", "fx", "voice", "whisper", "scare", "turn", "heart", "gear", "adult");
 
 	private Control() {}
 
@@ -74,6 +74,43 @@ final class Control {
 						return Challenge.status(p);
 					}
 				}
+			}
+			case "tat", "spawn" -> {
+				if (a1.equals("name")) {
+					String nm = body.trim().substring(body.trim().toLowerCase(Locale.ROOT).indexOf("name") + 4).trim();
+					Mood.rename((net.minecraft.server.level.ServerLevel) p.level(), nm);
+					return "Её зовут " + Mood.name;
+				}
+				Mood.spawn(p);
+				return Mood.name + " появилась";
+			}
+			case "name" -> {
+				String nm = body.trim().length() > 4 ? body.trim().substring(4).trim() : "";
+				if (nm.isEmpty()) {
+					return "Сейчас её зовут " + Mood.name + ". Новое имя: name Алия";
+				}
+				Mood.rename((net.minecraft.server.level.ServerLevel) p.level(), nm);
+				return "Её зовут " + Mood.name;
+			}
+			case "mood" -> {
+				if (a1.isEmpty()) {
+					return Mood.name + ": " + Mood.label() + ", настроение " + (int) Math.round(Mood.mood) + " из 100";
+				}
+				try {
+					double v = Double.parseDouble(a1.replace(',', '.'));
+					if (a1.startsWith("+") || a1.startsWith("-")) {
+						Mood.add(v);
+					} else {
+						Mood.set(v);
+					}
+				} catch (NumberFormatException e) {
+					return "mood 70 (поставить), mood +10 или mood -10 (изменить)";
+				}
+				return Mood.name + ": " + Mood.label() + ", " + (int) Math.round(Mood.mood) + " из 100";
+			}
+			case "adult" -> {
+				Mood.adult = a1.equals("on") || a1.equals("вкл") || a1.equals("1");
+				return "18+ " + (Mood.adult ? "включено" : "выключено");
 			}
 			case "gear" -> {
 				Challenge.giveGear(p);

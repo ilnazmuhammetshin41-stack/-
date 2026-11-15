@@ -98,6 +98,16 @@ final class Actors {
 		return id;
 	}
 
+	/** Татарочка: манекен со своим скином (textures/entity/tatarochka.png), с именем над головой, неподвижный и бессмертный. */
+	static UUID companion(ServerLevel l, Vec3 at, String name, float yaw) {
+		UUID id = UUID.randomUUID();
+		Util.run(l, at, "summon mannequin " + Util.n(at.x) + " " + Util.n(at.y) + " " + Util.n(at.z)
+				+ " {UUID:" + Util.uuidNbt(id) + ",profile:{texture:\"thewatcher:entity/tatarochka\",model:\"slim\"},"
+				+ "hide_description:1b,immovable:1b,Invulnerable:1b,Silent:1b,PersistenceRequired:1b,CustomName:\"" + Util.esc(name)
+				+ "\",CustomNameVisible:1b,Rotation:[" + Util.n(yaw) + "f,0f],Tags:[\"wt_tat\"]}");
+		return id;
+	}
+
 	/** Ворон (серый попугай без ИИ: летает только когда его двигают). */
 	static UUID raven(ServerLevel l, Vec3 at, String tag) {
 		UUID id = UUID.randomUUID();
