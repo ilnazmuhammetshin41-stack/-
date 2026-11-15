@@ -1,0 +1,94 @@
+{
+ "type": "minecraft:multi_action",
+ "title": "Татарочка: задания",
+ "columns": 2,
+ "can_close_with_escape": true,
+ "body": [
+  {
+   "type": "minecraft:plain_message",
+   "contents": "Выбери, что она делает. Факелы и еду отдай правой кнопкой мыши, держа предмет в руке."
+  }
+ ],
+ "actions": [
+  {
+   "label": "Идти за мной",
+   "action": {
+    "type": "minecraft:run_command",
+    "command": "wt иди"
+   }
+  },
+  {
+   "label": "Стоять на месте",
+   "action": {
+    "type": "minecraft:run_command",
+    "command": "wt стой"
+   }
+  },
+  {
+   "label": "Защищать меня",
+   "action": {
+    "type": "minecraft:run_command",
+    "command": "wt защищай"
+   }
+  },
+  {
+   "label": "Приготовить еду",
+   "action": {
+    "type": "minecraft:run_command",
+    "command": "wt готовь"
+   }
+  },
+  {
+   "label": "Поесть",
+   "action": {
+    "type": "minecraft:run_command",
+    "command": "wt ешь"
+   }
+  },
+  {
+   "label": "Выкопать яму",
+   "action": {
+    "type": "minecraft:run_command",
+    "command": "wt копай"
+   }
+  },
+  {
+   "label": "Светить и чуять алмазы",
+   "action": {
+    "type": "minecraft:run_command",
+    "command": "wt свети"
+   }
+  },
+  {
+   "label": "Не светить",
+   "action": {
+    "type": "minecraft:run_command",
+    "command": "wt не-свети"
+   }
+  },
+  {
+   "label": "Как она сейчас",
+   "action": {
+    "type": "minecraft:run_command",
+    "command": "wt состояние"
+   }
+  },
+  {
+   "label": "18+ включить",
+   "action": {
+    "type": "minecraft:run_command",
+    "command": "wt 18 вкл"
+   }
+  },
+  {
+   "label": "18+ выключить",
+   "action": {
+    "type": "minecraft:run_command",
+    "command": "wt 18 выкл"
+   }
+  }
+ ],
+ "exit_action": {
+  "label": "Закрыть"
+ }
+}

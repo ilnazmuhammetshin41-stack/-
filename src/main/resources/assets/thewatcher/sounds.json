@@ -1,0 +1,137 @@
+{
+ "tat.accept18": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/accept18",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.agree1": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/agree1",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.agree2": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/agree2",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.agree3": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/agree3",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.angry1": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/angry1",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.angry2": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/angry2",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.angry3": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/angry3",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.angry4": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/angry4",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.angry5": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/angry5",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.angry6": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/angry6",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.angry7": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/angry7",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.hello": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/hello",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.hitend": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/hitend",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.refuse18a": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/refuse18a",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ },
+ "tat.refuse18b": {
+  "sounds": [
+   {
+    "name": "thewatcher:tat/refuse18b",
+    "preload": false
+   }
+  ],
+  "subtitle": "thewatcher.fx"
+ }
+}

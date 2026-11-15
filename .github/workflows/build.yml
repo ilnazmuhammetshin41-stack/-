@@ -1,23 +1,18 @@
-name: Build mod
+name: Build The Watcher
 
 on:
   push:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
+  # Быстрая сборка: jar и релиз со ссылкой на скачивание
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Arrange files
-        run: |
-          mkdir -p src/main/java/ru/chaos src/main/resources
-          for f in ChaosMod.java Cult.java Surprises.java; do
-            [ -f "$f" ] && mv "$f" src/main/java/ru/chaos/
-          done
-          [ -f fabric.mod.json ] && mv fabric.mod.json src/main/resources/
-          true
 
       - uses: actions/setup-java@v4
         with:
@@ -31,7 +26,47 @@ jobs:
       - name: Build
         run: gradle build --no-daemon
 
+      - name: Read version
+        run: echo "VER=$(grep '^mod_version=' gradle.properties | cut -d= -f2)" >> "$GITHUB_ENV"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: chaosmod
-          path: build/libs/chaosmod-1.0.0.jar
+          name: almaz-tatarochka
+          path: build/libs/almaz-tatarochka-${{ env.VER }}.jar
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/') || github.event_name == 'workflow_dispatch'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VER }}
+          name: Алмазный челлендж ${{ env.VER }}
+          target_commitish: ${{ github.sha }}
+          files: build/libs/almaz-tatarochka-${{ env.VER }}.jar
+
+  # Проверка на настоящем сервере: челлендж, скримеры и команды на ненастоящем игроке. Ничего не блокирует.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.4.1
+
+      - name: Server smoke test
+        env:
+          WATCHER_SELFTEST: "1"
+          WATCHER_TWITCH_TEST: "1"
+        run: |
+          mkdir -p run
+          echo "eula=true" > run/eula.txt
+          printf 'online-mode=false\ngenerate-structures=false\nview-distance=2\nsimulation-distance=2\npause-when-empty-seconds=-1\n' > run/server.properties
+          timeout 1800 gradle runServer --no-daemon 2>&1 | tee server.log
+          grep -E "SELFTEST|TWITCH LIVE|команда не сработала" server.log | head -120 || true
+          grep -q "SELFTEST DONE total=[0-9]* failures=0" server.log

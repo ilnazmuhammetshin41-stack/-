@@ -1,0 +1,23 @@
+{
+	"schemaVersion": 1,
+	"id": "thewatcher",
+	"version": "${version}",
+	"name": "Татарочка",
+	"description": "Спутница-татарочка для стримера: настроение от «+» и «-» в чате Twitch, задания, погоня. Команды только у владельца канала.",
+	"authors": [
+		"Me"
+	],
+	"license": "MIT",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"ru.watcher.Watcher"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.1",
+		"minecraft": "~26.1.2",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}
