@@ -174,7 +174,7 @@ final class Control {
 					}
 				}
 				if (key == null) {
-					return "Нет такой реплики. Пример: voice S3_01";
+					return "Нет такой реплики. Пример: voice W_01";
 				}
 				Voice.say(p, key);
 				return key;

@@ -110,7 +110,7 @@ final class Selftest {
 		for (String fx : Lines.FX.keySet()) {
 			check("звук fx " + fx, exists("/assets/thewatcher/sounds/fx/" + fx + ".ogg") && sounds != null && sounds.contains("\"fx." + fx + "\""));
 		}
-		for (String id : new String[] {"S2_01", "W_01", "N_01", "NO_DIE"}) {
+		for (String id : new String[] {"W_01", "N_01"}) {
 			check("озвучка " + id, exists("/assets/thewatcher/sounds/voice/" + id.toLowerCase() + ".ogg"));
 		}
 
@@ -305,7 +305,7 @@ final class Selftest {
 			}
 		}
 		String[] cmds = {"help", "status", "challenge", "gear", "mood", "tat", "event", "event footsteps", "whisper", "whisper ruslan", "whisper 3",
-				"voice S3_01", "voice NO_DIE", "fx roar", "fx phone", "heart 0.5 1", "scare phone", "scare face", "scare beer", "scare figure",
+				"voice W_01", "voice N_02", "fx roar", "fx phone", "heart 0.5 1", "scare phone", "scare face", "scare beer", "scare figure",
 				"scare random", "turn", "nonsense", "стрим", "статус", "помощь", "имя", "настроение", "18 выкл"};
 		for (String c : cmds) {
 			try {
