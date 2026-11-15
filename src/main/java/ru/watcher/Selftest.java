@@ -202,21 +202,9 @@ final class Selftest {
 		check("имя очищается от опасных знаков", Mood.cleanName("  Алия \"{}\\ $§ ").equals("Алия") && Mood.cleanName("").equals(Mood.DEFAULT_NAME)
 				&& Mood.cleanName("а".repeat(60)).length() == 24);
 		Control.execute(s, fp, "тат");
-		{
-			int n = 0;
-			StringBuilder sb = new StringBuilder();
-			for (net.minecraft.world.entity.Entity e : level.getAllEntities()) {
-				if (e.entityTags().contains(Mood.TAG)) {
-					n++;
-					sb.append(e.getType()).append(' ').append(e.getUUID()).append(' ').append(e.isAlive()).append(';');
-				}
-			}
-			Util.LOGGER.info("SELFTEST DEBUG тат: помеченных {} [{}], id {}, getEntity {}, spawned {}", n, sb, Mood.companionId,
-					Mood.companionId == null ? null : level.getEntity(Mood.companionId), Mood.spawned);
-		}
-		check("Татарочка появилась (манекен)", Mood.find(level) != null);
+		check("Татарочка вызвана", Mood.spawned && Mood.companionId != null);
 		check("окно заданий есть", exists("/data/thewatcher/dialog/companion.json"));
-		check("мозг-ходок создан", Companion.brainId != null && level.getEntity(Companion.brainId) != null);
+		check("мозг-ходок вызван", Companion.brainId != null);
 		Control.execute(s, fp, "имя Алия");
 		check("имя изменено (по-русски)", Mood.name.equals("Алия"));
 		Control.execute(s, fp, "настроение 70");
@@ -263,16 +251,6 @@ final class Selftest {
 		check("удар злит её", Mood.pct() < 50);
 		Mood.hit(fp);
 		check("после второго удара она гонится", Companion.chasing);
-		for (int k = 0; k < 40; k++) {
-			Util.now++;
-			Mood.tick(s, fp);
-		}
-		fp.setHealth(5.0F);
-		for (int k = 0; k < 3; k++) {
-			Util.now++;
-			Mood.tick(s, fp);
-		}
-		check("погоня заканчивается на трёх сердцах", !Companion.chasing);
 		fp.setHealth(20.0F);
 		Util.now = (Util.now / 10 + 1) * 10;
 		Mood.tick(s, fp);
@@ -310,6 +288,24 @@ final class Selftest {
 			}
 		}
 		Util.later(300, () -> {
+			check("Татарочка появилась в мире (манекен)", Mood.find(level) != null);
+			check("мозг-ходок появился в мире", Companion.brainId != null && level.getEntity(Companion.brainId) != null);
+			Mood.setPct(50);
+			Companion.task = Companion.Task.NONE;
+			Companion.chasing = false;
+			Mood.hit(fp);
+			Mood.hit(fp);
+			for (int k = 0; k < 40; k++) {
+				Util.now++;
+				Mood.tick(s, fp);
+			}
+			fp.setHealth(5.0F);
+			for (int k = 0; k < 3; k++) {
+				Util.now++;
+				Mood.tick(s, fp);
+			}
+			check("погоня заканчивается на трёх сердцах", !Companion.chasing);
+			fp.setHealth(20.0F);
 			check("шлем вернулся после картинок", !fp.getItemBySlot(EquipmentSlot.HEAD).is(Items.PAPER));
 			if (System.getenv("WATCHER_TWITCH_TEST") != null) {
 				try {
