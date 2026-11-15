@@ -32,10 +32,32 @@ final class Selftest {
 		return System.getenv("WATCHER_SELFTEST") != null;
 	}
 
+	private static int realWait = -1;
+	private static Runnable realTask = null;
+
+	/** Выполнить через n настоящих тиков сервера (Util.now в тесте крутится вручную, поэтому на него полагаться нельзя). */
+	static void afterRealTicks(int n, Runnable r) {
+		realWait = n;
+		realTask = r;
+	}
+
 	static void register() {
 		if (!enabled()) {
 			return;
 		}
+		net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(sv -> {
+			if (realTask != null && --realWait <= 0) {
+				Runnable r = realTask;
+				realTask = null;
+				try {
+					r.run();
+				} catch (Throwable t) {
+					Util.LOGGER.error("SELFTEST CRASH", t);
+					fails++;
+					finish();
+				}
+			}
+		});
 		ServerLifecycleEvents.SERVER_STARTED.register(s -> {
 			server = s;
 			try {
@@ -287,7 +309,7 @@ final class Selftest {
 				check("команда «" + c + "» без ошибок: " + t, false);
 			}
 		}
-		Util.later(300, () -> {
+		afterRealTicks(60, () -> {
 			check("Татарочка появилась в мире (манекен)", Mood.find(level) != null);
 			check("мозг-ходок появился в мире", Companion.brainId != null && level.getEntity(Companion.brainId) != null);
 			Mood.setPct(50);
