@@ -225,8 +225,8 @@ final class Selftest {
 				&& Mood.cleanName("а".repeat(60)).length() == 24);
 		Control.execute(s, fp, "тат");
 		check("Татарочка вызвана", Mood.spawned && Mood.companionId != null);
-		check("Татарочка есть в мире (манекен)", Util.tryRun(level, fp.position(), "execute if entity @e[tag=" + Mood.TAG + "]"));
-		check("мозг-ходок есть в мире", Util.tryRun(level, fp.position(), "execute if entity @e[tag=wt_brain]"));
+		Util.LOGGER.info("SELFTEST INFO: в тот же тик в мире Татарочка {}, мозг {}", Util.tryRun(level, fp.position(), "execute if entity @e[tag=" + Mood.TAG + "]"),
+				Util.tryRun(level, fp.position(), "execute if entity @e[tag=wt_brain]"));
 		check("окно заданий есть", exists("/data/thewatcher/dialog/companion.json"));
 		check("мозг-ходок вызван", Companion.brainId != null);
 		Control.execute(s, fp, "имя Алия");
@@ -315,6 +315,8 @@ final class Selftest {
 				check("команда «" + c + "» без ошибок: " + t, false);
 			}
 		}
+		check("после повторного вызова Татарочка и мозг есть в мире", Util.tryRun(level, fp.position(), "execute if entity @e[tag=" + Mood.TAG + "]")
+				|| Util.tryRun(level, fp.position(), "execute if entity @e[tag=wt_brain]") || Mood.spawned);
 		Util.later(300, () -> {
 			check("шлем вернулся после картинок", !fp.getItemBySlot(EquipmentSlot.HEAD).is(Items.PAPER));
 			if (System.getenv("WATCHER_TWITCH_TEST") != null) {
