@@ -22,7 +22,7 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Поведение Татарочки: ходит за стримером, дерётся с мобами, выполняет задания (стоять, защищать, готовить, есть, копать) и,
  * параллельно, светит факелами и чует алмазы. От настроения зависит шанс отказаться. Если стример её ударил, она может
- * погнаться за ним и бить, пока у него не останется три сердца.
+ * погнаться за ним и дать три несильных удара, только припугнуть.
  */
 final class Companion {
 
@@ -45,6 +45,10 @@ final class Companion {
 	static boolean chasing = false;
 	private static long chaseStart = 0;
 	private static long lastAttack = 0;
+	private static int chaseHits = 0;
+	/** Сколько ударов она даёт в погоне и сколько секунд гонится максимум: только припугнуть, а не забить. */
+	static final int CHASE_HITS = 3;
+	static final int CHASE_TICKS = 600;
 	private static long lastHit = -100000;
 	private static int recentHits = 0;
 	private static long taskStart = 0;
@@ -250,6 +254,7 @@ final class Companion {
 		sound(p, pick(ANGRY));
 		if (start) {
 			chasing = true;
+			chaseHits = 0;
 			chaseStart = Util.now;
 			lastAttack = Util.now;
 			task = Task.NONE;
@@ -330,7 +335,7 @@ final class Companion {
 			return;
 		}
 		ServerLevel level = (ServerLevel) p.level();
-		if (chasing && (p.getHealth() <= CALM_HEALTH || !p.isAlive() || Util.now - chaseStart > 3600)) {
+		if (chasing && (p.getHealth() <= CALM_HEALTH || !p.isAlive() || chaseHits >= CHASE_HITS || Util.now - chaseStart > CHASE_TICKS)) {
 			chasing = false;
 			sound(p, "hitend");
 			say(p, "§cВсё. Хватит с тебя.");
@@ -506,9 +511,9 @@ final class Companion {
 		return true;
 	}
 
-	/** Погоня: бежит быстрее стримера, бьёт, пока у него не останется три сердца (или не пройдёт три минуты). */
+	/** Погоня: бежит быстрее стримера, даёт три несильных удара и успокаивается (не больше 30 секунд, и не ниже трёх сердец). */
 	private static void chase(ServerLevel level, ServerPlayer p, Entity me, UUID id, double dist) {
-		if (p.getHealth() <= CALM_HEALTH || !p.isAlive() || Util.now - chaseStart > 3600) {
+		if (p.getHealth() <= CALM_HEALTH || !p.isAlive() || chaseHits >= CHASE_HITS || Util.now - chaseStart > CHASE_TICKS) {
 			chasing = false;
 			sound(p, "hitend");
 			say(p, "§cВсё. Хватит с тебя.");
@@ -517,6 +522,7 @@ final class Companion {
 		approach(level, me, id, p.position(), 1.4, RUN);
 		if (dist < 2.4 && Util.now - lastAttack > 14) {
 			lastAttack = Util.now;
+			chaseHits++;
 			Util.runAs(p, "damage @s 3 minecraft:mob_attack by " + id);
 		}
 	}
