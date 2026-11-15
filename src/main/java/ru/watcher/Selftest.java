@@ -10,15 +10,13 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.stats.Stats;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Автотест для сборки (GitHub Actions): при WATCHER_SELFTEST=1 сервер после старта проверяет ресурсы, чат Twitch и весь
- * челлендж на ненастоящем игроке (снаряжение, вопросы, обратный отсчёт, победа, время вышло, без ограничения времени),
- * а также скримеры и команды. Любая команда, которую Minecraft отверг, считается ошибкой.
+ * Автотест для сборки (GitHub Actions): при WATCHER_SELFTEST=1 сервер после старта проверяет ресурсы, чат Twitch (команды только
+ * от владельца) и Татарочку на ненастоящем игроке: настроение, голоса зрителей, табличку, задания, шансы отказа, погоню, команды.
+ * Любая команда, которую Minecraft отверг, считается ошибкой.
  */
 final class Selftest {
 
@@ -103,98 +101,29 @@ final class Selftest {
 
 	private static void start(MinecraftServer s) {
 		ServerLevel level = s.overworld();
-		check("картинка телефона", exists("/assets/thewatcher/textures/misc/phone.png"));
-		check("картинка фото", exists("/assets/thewatcher/textures/misc/face.png"));
-		check("картинка пива", exists("/assets/thewatcher/textures/misc/beer.png"));
+		check("скин Татарочки", exists("/assets/thewatcher/textures/entity/tatarochka.png"));
+		check("окно заданий есть", exists("/data/thewatcher/dialog/companion.json"));
 		String sounds = resource("/assets/thewatcher/sounds.json");
-		for (String fx : Lines.FX.keySet()) {
-			check("звук fx " + fx, exists("/assets/thewatcher/sounds/fx/" + fx + ".ogg") && sounds != null && sounds.contains("\"fx." + fx + "\""));
-		}
-		for (String id : new String[] {"W_01", "N_01"}) {
-			check("озвучка " + id, exists("/assets/thewatcher/sounds/voice/" + id.toLowerCase() + ".ogg"));
+		for (String nm : new String[] {"hello", "angry1", "angry2", "angry3", "angry4", "angry5", "angry6", "angry7", "agree1", "agree2", "agree3",
+				"refuse18a", "refuse18b", "accept18", "hitend"}) {
+			check("голос " + nm, exists("/assets/thewatcher/sounds/tat/" + nm + ".ogg") && sounds != null && sounds.contains("\"tat." + nm + "\""));
 		}
 
 		// Twitch: команды только от владельца, зрители ничего не меняют
-		TwitchChat.ChatMessage own = TwitchChat.parse(":ilnazj!ilnazj@ilnazj.tmi.twitch.tv PRIVMSG #rus_landiya :!scare phone");
-		TwitchChat.ChatMessage other = TwitchChat.parse(":viewer!viewer@viewer.tmi.twitch.tv PRIVMSG #rus_landiya :!scare phone");
+		TwitchChat.ChatMessage own = TwitchChat.parse(":ilnazj!ilnazj@ilnazj.tmi.twitch.tv PRIVMSG #rus_landiya :!имя Алия");
+		TwitchChat.ChatMessage other = TwitchChat.parse(":viewer!viewer@viewer.tmi.twitch.tv PRIVMSG #rus_landiya :!имя Алия");
 		TwitchChat.ChatMessage plain = TwitchChat.parse(":ilnazj!ilnazj@ilnazj.tmi.twitch.tv PRIVMSG #rus_landiya :привет");
 		check("разбор сообщения владельца", own != null && own.user().equals("ilnazj"));
 		check("команда принимается только от владельца", own != null && Watcher.accepts(own) && other != null && !Watcher.accepts(other)
 				&& plain != null && !Watcher.accepts(plain));
 		CommandDispatcher<CommandSourceStack> d = s.getCommands().getDispatcher();
-		for (String c : new String[] {"wt", "challenge", "gear", "scare", "whisper", "event"}) {
-			check("команда /" + c + " есть", d.getRoot().getChild(c) != null);
-		}
-		check("/challenge restart разбирается", !d.parse("challenge restart", s.createCommandSourceStack()).getReader().canRead());
-
-		// ответы на вопросы
-		check("число алмазов", Integer.valueOf(64).equals(Challenge.number("64")) && Integer.valueOf(12).equals(Challenge.number(" 12! ")) && Challenge.number("много") == null);
-		check("без ограничения времени", Challenge.noLimit("0") && Challenge.noLimit("Нет") && Challenge.noLimit("без") && !Challenge.noLimit("20"));
+		check("команда /wt есть", d.getRoot().getChild("wt") != null);
+		check("/wt стой разбирается", !d.parse("wt стой", s.createCommandSourceStack()).getReader().canRead());
 
 		FakePlayer fp = FakePlayer.get(level);
 		fp.setPos(0.5, 100, 0.5);
-		Challenge.phase = Challenge.Phase.NONE;
-		Challenge.gearGiven = false;
 
-		// 1. Снаряжение и вопросы
-		Challenge.begin(fp);
-		check("после выдачи ждём число алмазов", Challenge.phase == Challenge.Phase.ASK_COUNT);
-		check("шлем: алмазный и зачарованный", fp.getItemBySlot(EquipmentSlot.HEAD).is(Items.DIAMOND_HELMET) && fp.getItemBySlot(EquipmentSlot.HEAD).isEnchanted());
-		check("нагрудник алмазный", fp.getItemBySlot(EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE) && fp.getItemBySlot(EquipmentSlot.CHEST).isEnchanted());
-		check("поножи алмазные", fp.getItemBySlot(EquipmentSlot.LEGS).is(Items.DIAMOND_LEGGINGS) && fp.getItemBySlot(EquipmentSlot.LEGS).isEnchanted());
-		check("ботинки алмазные", fp.getItemBySlot(EquipmentSlot.FEET).is(Items.DIAMOND_BOOTS) && fp.getItemBySlot(EquipmentSlot.FEET).isEnchanted());
-		check("меч в хотбаре", fp.getInventory().getItem(0).is(Items.DIAMOND_SWORD) && fp.getInventory().getItem(0).isEnchanted());
-		check("кирка в хотбаре", fp.getInventory().getItem(1).is(Items.DIAMOND_PICKAXE) && fp.getInventory().getItem(1).isEnchanted());
-		String bad = Challenge.answer(fp, "abc");
-		check("не число: переспрашивает", bad != null && !bad.isEmpty() && Challenge.phase == Challenge.Phase.ASK_COUNT);
-		Challenge.answer(fp, "5");
-		check("число алмазов принято, ждём минуты", Challenge.phase == Challenge.Phase.ASK_TIME && Challenge.target == 5);
-		Challenge.answer(fp, "2");
-		check("минуты приняты, челлендж идёт", Challenge.phase == Challenge.Phase.RUNNING && Challenge.minutes == 2);
-
-		// 2. Подсчёт и победа
-		fp.getStats().increment(fp, Stats.ITEM_PICKED_UP.get(Items.DIAMOND), 3);
-		Challenge.tickFor(fp, 40);
-		check("посчитано 3 алмаза", Challenge.collected(fp) == 3 && Challenge.phase == Challenge.Phase.RUNNING);
-		Challenge.tickFor(fp, 200);
-		check("шкала времени убывает", Challenge.leftTicks() < 2 * 1200L);
-		fp.getStats().increment(fp, Stats.ITEM_PICKED_UP.get(Items.DIAMOND), 2);
-		Challenge.tickFor(fp, 20);
-		check("победа при 5 из 5", Challenge.phase == Challenge.Phase.DONE && Challenge.result == 1 && Challenge.resultCollected == 5);
-
-		// 3. Время вышло
-		Challenge.begin(fp);
-		Challenge.answer(fp, "3");
-		Challenge.answer(fp, "1");
-		check("новый челлендж на 1 минуту", Challenge.phase == Challenge.Phase.RUNNING && Challenge.minutes == 1);
-		Challenge.tickFor(fp, 1400);
-		check("время вышло", Challenge.phase == Challenge.Phase.DONE && Challenge.result == 2);
-
-		// 4. Без ограничения времени
-		Challenge.begin(fp);
-		Challenge.answer(fp, "2");
-		Challenge.answer(fp, "нет");
-		check("без ограничения: минут 0, идёт", Challenge.phase == Challenge.Phase.RUNNING && Challenge.minutes == 0 && Challenge.leftTicks() == Long.MAX_VALUE);
-		Challenge.tickFor(fp, 3000);
-		check("без ограничения время не заканчивается", Challenge.phase == Challenge.Phase.RUNNING);
-		fp.getStats().increment(fp, Stats.ITEM_PICKED_UP.get(Items.DIAMOND), 2);
-		Challenge.tickFor(fp, 20);
-		check("победа без ограничения", Challenge.phase == Challenge.Phase.DONE && Challenge.result == 1);
-
-		// 5. Ответ из Twitch (!64) и быстрая команда
-		Challenge.begin(fp);
-		Control.execute(s, fp, "64");
-		check("!64 из Twitch принят как число алмазов", Challenge.phase == Challenge.Phase.ASK_TIME && Challenge.target == 64);
-		Control.execute(s, fp, "0");
-		check("!0 из Twitch: без ограничения", Challenge.phase == Challenge.Phase.RUNNING && Challenge.minutes == 0);
-		Control.execute(s, fp, "challenge set 4 10");
-		check("challenge set", Challenge.phase == Challenge.Phase.RUNNING && Challenge.target == 4 && Challenge.minutes == 10);
-		Control.execute(s, fp, "challenge stop");
-		check("challenge stop", Challenge.phase == Challenge.Phase.NONE);
-
-		// 5b. Татарочка: имя, настроение, голоса зрителей, появление со скином
-		check("скин Татарочки", exists("/assets/thewatcher/textures/entity/tatarochka.png"));
-		check("имя по умолчанию", Mood.DEFAULT_NAME.equals(Mood.name) || Mood.name != null);
+		// настроение и голоса зрителей
 		Mood.set(0);
 		Mood.vote("a1", "+"); Mood.vote("a2", "плюс"); Mood.vote("a3", "Добрая!");
 		check("каждый плюс даёт ровно 1", Mood.mood == 3);
@@ -215,6 +144,7 @@ final class Selftest {
 		Mood.set(-5000);
 		check("настроение не меньше -1000", Mood.mood == -1000 && Mood.pct() == 0);
 		check("метка настроения", Mood.label().equals("в ярости"));
+		Mood.setPct(0);
 		check("шанс отказа злой больше, чем доброй", Companion.refuseChance() > 0.3 && Companion.refuseChance() < 0.4);
 		Mood.setPct(100);
 		check("шанс отказа доброй мал, но есть", Companion.refuseChance() > 0.02 && Companion.refuseChance() < 0.05);
@@ -223,11 +153,10 @@ final class Selftest {
 		check("шанс отказа на 18+ при 30% около 33%", Companion.adultRefuseChance() > 0.28 && Companion.adultRefuseChance() < 0.4);
 		check("имя очищается от опасных знаков", Mood.cleanName("  Алия \"{}\\ $§ ").equals("Алия") && Mood.cleanName("").equals(Mood.DEFAULT_NAME)
 				&& Mood.cleanName("а".repeat(60)).length() == 24);
+
+		// команды владельца (по-русски)
 		Control.execute(s, fp, "тат");
 		check("Татарочка вызвана", Mood.spawned && Mood.companionId != null);
-		Util.LOGGER.info("SELFTEST INFO: в тот же тик в мире Татарочка {}, мозг {}", Util.tryRun(level, fp.position(), "execute if entity @e[tag=" + Mood.TAG + "]"),
-				Util.tryRun(level, fp.position(), "execute if entity @e[tag=wt_brain]"));
-		check("окно заданий есть", exists("/data/thewatcher/dialog/companion.json"));
 		check("мозг-ходок вызван", Companion.brainId != null);
 		Control.execute(s, fp, "имя Алия");
 		check("имя изменено (по-русски)", Mood.name.equals("Алия"));
@@ -268,7 +197,15 @@ final class Selftest {
 		Companion.forceRoll = null;
 		String vr = Control.execute(s, fp, "time set day");
 		check("обычная команда Майнкрафта с «!»", vr != null && !vr.contains("Не знаю"));
-		Control.execute(s, fp, "стрим");
+		for (String c : new String[] {"помощь", "состояние", "статус", "имя", "настроение", "18 выкл", "стрим", "иди", "nonsense"}) {
+			try {
+				check("команда «" + c + "» отвечает", Control.execute(s, fp, c) != null);
+			} catch (Throwable t) {
+				check("команда «" + c + "» без ошибок: " + t, false);
+			}
+		}
+
+		// удар и погоня
 		Mood.setPct(50);
 		Companion.task = Companion.Task.NONE;
 		Mood.hit(fp);
@@ -284,41 +221,9 @@ final class Selftest {
 		Mood.tick(s, fp);
 		Control.execute(s, fp, "имя Татарочка");
 		check("ПКМ с факелами отдаёт их", Companion.interact(fp, new net.minecraft.world.item.ItemStack(Items.TORCH, 5)) && Companion.torches >= 5);
-		for (String nm : new String[] {"clip0", "angry1", "agree1", "hello", "hitend", "refuse18a", "accept18"}) {
-			if (!nm.equals("clip0")) {
-				check("голос " + nm, exists("/assets/thewatcher/sounds/tat/" + nm + ".ogg"));
-			}
-		}
 
-		// 6. Скримеры и команды (только для владельца)
-		Scare.phone(fp);
-		check("скример на весь экран надет", fp.getItemBySlot(EquipmentSlot.HEAD).is(Items.PAPER));
-		Scare.face(fp);
-		Scare.beer(fp);
-		Scare.figure(fp);
-		Scare.random(fp);
-		for (String name : Ambient.NAMES.split(" ")) {
-			try {
-				Ambient.byName(fp, name);
-			} catch (Throwable t) {
-				check("событие " + name + " без ошибок: " + t, false);
-			}
-		}
-		String[] cmds = {"help", "status", "challenge", "gear", "mood", "tat", "event", "event footsteps", "whisper", "whisper ruslan", "whisper 3",
-				"voice W_01", "voice N_02", "fx roar", "fx phone", "heart 0.5 1", "scare phone", "scare face", "scare beer", "scare figure",
-				"scare random", "turn", "nonsense", "стрим", "статус", "помощь", "имя", "настроение", "18 выкл"};
-		for (String c : cmds) {
-			try {
-				String r = Control.execute(s, fp, c);
-				check("команда «" + c + "» отвечает", r != null);
-			} catch (Throwable t) {
-				check("команда «" + c + "» без ошибок: " + t, false);
-			}
-		}
-		check("после повторного вызова Татарочка и мозг есть в мире", Util.tryRun(level, fp.position(), "execute if entity @e[tag=" + Mood.TAG + "]")
-				|| Util.tryRun(level, fp.position(), "execute if entity @e[tag=wt_brain]") || Mood.spawned);
+		Util.LOGGER.info("SELFTEST: основные проверки выполнены, ошибок команд {}", Util.failures);
 		Util.later(300, () -> {
-			check("шлем вернулся после картинок", !fp.getItemBySlot(EquipmentSlot.HEAD).is(Items.PAPER));
 			if (System.getenv("WATCHER_TWITCH_TEST") != null) {
 				try {
 					TwitchChat chat = new TwitchChat(Config.channel, m -> { });
@@ -332,6 +237,5 @@ final class Selftest {
 			}
 			finish();
 		});
-		Util.LOGGER.info("SELFTEST: основные проверки выполнены, ошибок команд {}", Util.failures);
 	}
 }

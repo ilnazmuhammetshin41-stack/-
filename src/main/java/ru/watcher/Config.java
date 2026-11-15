@@ -20,10 +20,6 @@ final class Config {
 	static String owner = "ilnazj";
 	/** Включено ли чтение чата Twitch. */
 	static boolean twitch = true;
-	/** Сколько «да» (минус «нет») нужно набрать в чате для подсказки Луны. */
-	static int hintThreshold = 100;
-	/** Что делает награда за баллы, которой ещё нет в config/thewatcher_rewards.properties. */
-	static String rewardDefault = "phone";
 
 	private Config() {}
 
@@ -51,7 +47,7 @@ final class Config {
 		try {
 			Files.createDirectories(file.getParent());
 			try (Writer w = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
-				p.store(w, "Алмазный челлендж: twitch_channel (канал), twitch_owner (кто может писать команды !...), twitch (вкл/выкл)");
+				p.store(w, "Татарочка: twitch_channel (канал), twitch_owner (кто может писать команды !...), twitch (вкл/выкл)");
 			}
 		} catch (IOException e) {
 			Util.LOGGER.warn("[watcher] не удалось сохранить настройки: {}", e.toString());

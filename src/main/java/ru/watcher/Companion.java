@@ -259,6 +259,16 @@ final class Companion {
 		}
 	}
 
+	/** Заход в мир: если её нет, она появляется рядом, и здоровается голосом. */
+	static void greet(ServerPlayer p) {
+		ServerLevel level = (ServerLevel) p.level();
+		if (Mood.find(level) == null) {
+			Mood.spawn(p);
+		}
+		sound(p, "hello");
+		say(p, "Привет! Я тут. ПКМ по мне: задания.");
+	}
+
 	static String status() {
 		return "§d" + Mood.name + " §7(" + Mood.label() + ", " + Mood.pct() + "%): " + task.text + (light ? ", светит" : "") + ". Факелов " + torches
 				+ ", еды " + food + ". Отдать: ПКМ с факелами, едой, цветами или алмазом.";

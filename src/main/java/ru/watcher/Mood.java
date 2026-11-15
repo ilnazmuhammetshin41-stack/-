@@ -44,6 +44,8 @@ final class Mood {
 	static UUID companionId = null;
 
 	private static boolean barUp = false;
+	private static long seenSince = -1;
+	private static boolean greeted = false;
 	private static boolean dirty = true;
 	private static boolean sideDirty = true;
 	private static long lastSave = 0;
@@ -123,6 +125,8 @@ final class Mood {
 		dirty = true;
 		sideDirty = true;
 		companionId = null;
+		seenSince = -1;
+		greeted = false;
 		VIEWERS.clear();
 		LAST_VOTE.clear();
 		Companion.reset();
@@ -393,6 +397,13 @@ final class Mood {
 	/** Каждый тик для настоящего игрока. */
 	static void tick(MinecraftServer server, ServerPlayer p) {
 		ServerLevel level = (ServerLevel) p.level();
+		if (seenSince < 0) {
+			seenSince = Util.now;
+		}
+		if (!greeted && Util.now - seenSince >= 100) {                  // через 5 секунд после захода: она появляется и здоровается
+			greeted = true;
+			Companion.greet(p);
+		}
 		if (Util.now % 1200 == 0 && mood != 0) {
 			mood += mood > 0 ? -5 : 5;                      // настроение медленно тянется к середине
 			dirty = true;
