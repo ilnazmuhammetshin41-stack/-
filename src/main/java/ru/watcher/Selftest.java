@@ -202,6 +202,18 @@ final class Selftest {
 		check("имя очищается от опасных знаков", Mood.cleanName("  Алия \"{}\\ $§ ").equals("Алия") && Mood.cleanName("").equals(Mood.DEFAULT_NAME)
 				&& Mood.cleanName("а".repeat(60)).length() == 24);
 		Control.execute(s, fp, "тат");
+		{
+			int n = 0;
+			StringBuilder sb = new StringBuilder();
+			for (net.minecraft.world.entity.Entity e : level.getAllEntities()) {
+				if (e.entityTags().contains(Mood.TAG)) {
+					n++;
+					sb.append(e.getType()).append(' ').append(e.getUUID()).append(' ').append(e.isAlive()).append(';');
+				}
+			}
+			Util.LOGGER.info("SELFTEST DEBUG тат: помеченных {} [{}], id {}, getEntity {}, spawned {}", n, sb, Mood.companionId,
+					Mood.companionId == null ? null : level.getEntity(Mood.companionId), Mood.spawned);
+		}
 		check("Татарочка появилась (манекен)", Mood.find(level) != null);
 		Control.execute(s, fp, "имя Алия");
 		check("имя изменено (по-русски)", Mood.name.equals("Алия"));

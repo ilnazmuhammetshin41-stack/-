@@ -126,14 +126,14 @@ final class Control {
 				try {
 					double v = Double.parseDouble(a1.replace(',', '.'));
 					if (a1.startsWith("+") || a1.startsWith("-")) {
-						Mood.add(v);
+						Mood.addPct(v);
 					} else {
-						Mood.set(v);
+						Mood.setPct(v);
 					}
 				} catch (NumberFormatException e) {
 					return "настроение 70 (поставить в процентах), настроение +10 или -10 (изменить)";
 				}
-				return Mood.name + ": " + Mood.label() + ", " + (int) Math.round(Mood.mood) + " из 100";
+				return Mood.name + ": " + Mood.label() + ", " + Mood.pct() + "%";
 			}
 			case "adult" -> {
 				return Companion.setAdult(p, a1.equals("on") || a1.equals("1"));
