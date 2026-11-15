@@ -55,6 +55,10 @@ final class Companion {
 	private static long lastFight = 0;
 	private static BlockPos digAt = BlockPos.ZERO;
 	private static int dishes = 0;
+	/** «Мозг»: невидимая курица с обычным поиском пути; манекен каждый тик ставится на её место, поэтому ходит плавно, огибает препятствия и прыгает. */
+	static UUID brainId = null;
+	private static Vec3 stuckAt = Vec3.ZERO;
+	private static long stuckSince = 0;
 
 	/** Для автотеста: подменяет случайный бросок (0..1), иначе null. */
 	static Double forceRoll = null;
@@ -62,8 +66,8 @@ final class Companion {
 
 	/** Три сердца: ниже этого здоровья она бить перестаёт. */
 	static final float CALM_HEALTH = 6.0F;
-	static final double WALK = 0.27;
-	static final double RUN = 0.36;
+	static final double WALK = 1.15;
+	static final double RUN = 1.75;
 
 	private Companion() {}
 
@@ -92,6 +96,7 @@ final class Companion {
 	}
 
 	static void reset() {
+		brainId = null;
 		chasing = false;
 		task = Task.NONE;
 	}
@@ -127,14 +132,14 @@ final class Companion {
 
 	// ====== Шансы отказа от настроения ======
 
-	/** Шанс отказаться от обычного задания: злая отказывается часто (около 40% при 30%), добрая редко (около 7%), но всё же может. */
+	/** Шанс отказаться от обычного задания: злая отказывается иногда (около 20% при 30% доброты), добрая очень редко (около 3%), но всё же может. */
 	static double refuseChance() {
-		return 0.05 + 0.6 * Math.pow(1 - Mood.kind(), 1.6);
+		return 0.025 + 0.3 * Math.pow(1 - Mood.kind(), 1.6);
 	}
 
-	/** Шанс отказать на «18+»: злая почти всегда (около 65% при 30%), добрая реже, но иногда и она. */
+	/** Шанс отказать на «18+»: злая в трети случаев (около 33% при 30% доброты), добрая реже, но иногда и она. */
 	static double adultRefuseChance() {
-		return 0.2 + 0.7 * Math.pow(1 - Mood.kind(), 1.2);
+		return 0.1 + 0.35 * Math.pow(1 - Mood.kind(), 1.2);
 	}
 
 	// ====== Задания ======
@@ -254,6 +259,11 @@ final class Companion {
 		}
 	}
 
+	static String status() {
+		return "§d" + Mood.name + " §7(" + Mood.label() + ", " + Mood.pct() + "%): " + task.text + (light ? ", светит" : "") + ". Факелов " + torches
+				+ ", еды " + food + ". Отдать: ПКМ с факелами, едой, цветами или алмазом.";
+	}
+
 	/** ПКМ по Татарочке: отдать ей предмет из руки. Пустая рука: статус. Возвращает true, если событие обработано. */
 	static boolean interact(ServerPlayer p, ItemStack held) {
 		if (held.is(Items.TORCH)) {
@@ -283,9 +293,10 @@ final class Companion {
 			return true;
 		}
 		if (held.isEmpty()) {
-			Util.chat(p, "§d" + Mood.name + " §7(" + Mood.label() + ", " + Mood.pct() + "%): " + task.text + (light ? ", светит" : "")
-					+ ". Факелов " + torches + ", еды " + food + ". Дай: факелы, еду, цветы или алмаз.");
-			Util.chat(p, "§7Задания: §e!стой  !защищай  !готовь  !ешь  !копай  !иди  !свети  !не-свети");
+			Util.chat(p, status());
+			if (!Util.tryAs(p, "dialog show @s thewatcher:companion")) {
+				Util.chat(p, "§7Задания: §e/wt стой  /wt защищай  /wt готовь  /wt ешь  /wt копай  /wt иди  /wt свети");
+			}
 			return true;
 		}
 		return false;
@@ -294,6 +305,17 @@ final class Companion {
 	// ====== Каждый тик ======
 
 	static void tick(MinecraftServer server, ServerPlayer p) {
+		tickInner(server, p);
+		if (Mood.spawned) {
+			ServerLevel lv = (ServerLevel) p.level();
+			Entity m = Mood.find(lv);
+			if (m != null && m.level() == p.level()) {
+				syncBody(lv, m, m.getUUID(), p.position());
+			}
+		}
+	}
+
+	private static void tickInner(MinecraftServer server, ServerPlayer p) {
 		if (!Mood.spawned) {
 			return;
 		}
@@ -308,6 +330,9 @@ final class Companion {
 		double dist = Math.hypot(pp.x - mp.x, pp.z - mp.z);
 		if (me.level() != p.level() || (dist > 32 && task != Task.STAY) || Math.abs(pp.y - mp.y) > 24 && task != Task.STAY) {
 			Util.run(level, pp, "tp " + id + " " + p.getUUID());
+			if (brainId != null) {
+				Util.run(level, pp, "tp " + brainId + " " + p.getUUID());
+			}
 			return;
 		}
 		if (chasing) {
@@ -370,24 +395,72 @@ final class Companion {
 		}
 	}
 
-	/** Шаг к точке, если дальше stopDist. */
+	static void spawnBrain(ServerLevel l, Vec3 at) {
+		UUID id = UUID.randomUUID();
+		brainId = id;
+		Util.run(l, at, "summon minecraft:chicken " + Util.n(at.x) + " " + Util.n(at.y) + " " + Util.n(at.z) + " {UUID:" + Util.uuidNbt(id)
+				+ ",Silent:1b,Invulnerable:1b,PersistenceRequired:1b,CanPickUpLoot:0b,EggLayTime:2000000000,Tags:[\"wt_brain\"],"
+				+ "active_effects:[{id:\"minecraft:invisibility\",duration:-1,amplifier:0,show_particles:0b}]}");
+		Util.run(l, at, "attribute " + id + " minecraft:movement_speed base set 0.3");
+		Util.run(l, at, "attribute " + id + " minecraft:step_height base set 1.0");
+	}
+
+	private static net.minecraft.world.entity.Mob brain(ServerLevel l, Entity me) {
+		if (brainId != null) {
+			Entity e = l.getEntity(brainId);
+			if (e instanceof net.minecraft.world.entity.Mob m && m.isAlive()) {
+				return m;
+			}
+		}
+		for (Entity e : l.getAllEntities()) {
+			if (e instanceof net.minecraft.world.entity.Mob m && m.entityTags().contains("wt_brain") && m.isAlive()) {
+				brainId = m.getUUID();
+				return m;
+			}
+		}
+		spawnBrain(l, me.position());
+		return l.getEntity(brainId) instanceof net.minecraft.world.entity.Mob m ? m : null;
+	}
+
+	/** Идёт к точке обычным поиском пути (stopDist: остановиться на таком расстоянии, speed: 1.0 шаг, 1.7 бег). */
 	private static void approach(ServerLevel level, Entity me, UUID id, Vec3 to, double stopDist, double speed) {
-		Vec3 pos = me.position();
-		double dx = to.x - pos.x;
-		double dz = to.z - pos.z;
-		double dist = Math.hypot(dx, dz);
-		if (dist <= stopDist) {
+		net.minecraft.world.entity.Mob b = brain(level, me);
+		if (b == null) {
 			return;
 		}
-		double k = Math.min(speed, dist - stopDist + 0.05) / dist;
-		double ny = pos.y;
-		if (to.y > pos.y && to.y - pos.y < 2.5) {
-			ny = Math.min(to.y, pos.y + 0.6);               // шаг вверх
-		} else if (to.y < pos.y - 0.1) {
-			ny = Math.max(to.y, pos.y - 0.5);               // спуск
+		Vec3 bp = b.position();
+		double dist = Math.hypot(to.x - bp.x, to.z - bp.z);
+		if (dist <= stopDist) {
+			b.getNavigation().stop();
+			return;
 		}
-		float yaw = Actors.yawTo(pos, to);
-		Util.run(level, pos, "tp " + id + " " + Util.n(pos.x + dx * k) + " " + Util.n(ny) + " " + Util.n(pos.z + dz * k) + " " + Util.n(yaw) + " 0");
+		if (Util.now % 4 == 0 || b.getNavigation().isDone()) {
+			b.getNavigation().moveTo(to.x, to.y, to.z, speed);
+		}
+		// застряла: ни шагу за три секунды, а цель далеко, значит ставим мозг ближе к цели
+		if (bp.distanceToSqr(stuckAt) > 0.25) {
+			stuckAt = bp;
+			stuckSince = Util.now;
+		} else if (Util.now - stuckSince > 60 && dist > 4) {
+			stuckSince = Util.now;
+			Vec3 dir = new Vec3(to.x - bp.x, 0, to.z - bp.z).normalize().scale(Math.min(3, dist - 1));
+			Util.run(level, bp, "tp " + b.getUUID() + " " + Util.n(bp.x + dir.x) + " " + Util.n(Math.max(bp.y, to.y)) + " " + Util.n(bp.z + dir.z));
+		}
+	}
+
+	/** Каждый тик ставит манекен на место «мозга»: смотрит по ходу движения, а когда стоит, на стримера. */
+	private static void syncBody(ServerLevel level, Entity me, UUID id, Vec3 look) {
+		net.minecraft.world.entity.Mob b = brain(level, me);
+		if (b == null) {
+			return;
+		}
+		Vec3 bp = b.position();
+		Vec3 mp = me.position();
+		double moved = Math.hypot(bp.x - mp.x, bp.z - mp.z);
+		float yaw = moved > 0.02 ? Actors.yawTo(mp, bp) : Actors.yawTo(mp, look);
+		if (bp.distanceToSqr(mp) > 1.0E-6 || Math.abs(yaw - me.getYRot()) > 3) {
+			Util.run(level, mp, "tp " + id + " " + Util.n(bp.x) + " " + Util.n(bp.y) + " " + Util.n(bp.z) + " " + Util.n(yaw) + " 0");
+		}
 	}
 
 	/** Защита: бьёт ближайшего монстра рядом со стримером. Возвращает true, если занята дракой. */

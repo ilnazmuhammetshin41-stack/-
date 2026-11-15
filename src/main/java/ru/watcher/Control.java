@@ -198,6 +198,9 @@ final class Control {
 				Heart.force(Math.max(0, Math.min(1, v)), parseInt(a2, 20));
 				return "Сердцебиение " + v;
 			}
+			case "состояние", "где" -> {
+				return Companion.status();
+			}
 			case "stream" -> {
 				Mood.newStream();
 				return "Новый стрим №" + Mood.streamNo + ": табличка зрителей с нуля";

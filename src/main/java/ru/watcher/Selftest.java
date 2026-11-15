@@ -193,12 +193,12 @@ final class Selftest {
 		Mood.set(-5000);
 		check("настроение не меньше -1000", Mood.mood == -1000 && Mood.pct() == 0);
 		check("метка настроения", Mood.label().equals("в ярости"));
-		check("шанс отказа злой больше, чем доброй", Companion.refuseChance() > 0.5);
+		check("шанс отказа злой больше, чем доброй", Companion.refuseChance() > 0.3 && Companion.refuseChance() < 0.4);
 		Mood.setPct(100);
-		check("шанс отказа доброй мал, но есть", Companion.refuseChance() > 0.04 && Companion.refuseChance() < 0.1);
+		check("шанс отказа доброй мал, но есть", Companion.refuseChance() > 0.02 && Companion.refuseChance() < 0.05);
 		Mood.setPct(30);
-		check("шанс отказа при 30% около 40%", Companion.refuseChance() > 0.3 && Companion.refuseChance() < 0.5);
-		check("шанс отказа на 18+ при 30% около 65%", Companion.adultRefuseChance() > 0.55 && Companion.adultRefuseChance() < 0.8);
+		check("шанс отказа при 30% около 20%", Companion.refuseChance() > 0.15 && Companion.refuseChance() < 0.25);
+		check("шанс отказа на 18+ при 30% около 33%", Companion.adultRefuseChance() > 0.28 && Companion.adultRefuseChance() < 0.4);
 		check("имя очищается от опасных знаков", Mood.cleanName("  Алия \"{}\\ $§ ").equals("Алия") && Mood.cleanName("").equals(Mood.DEFAULT_NAME)
 				&& Mood.cleanName("а".repeat(60)).length() == 24);
 		Control.execute(s, fp, "тат");
@@ -215,6 +215,8 @@ final class Selftest {
 					Mood.companionId == null ? null : level.getEntity(Mood.companionId), Mood.spawned);
 		}
 		check("Татарочка появилась (манекен)", Mood.find(level) != null);
+		check("окно заданий есть", exists("/data/thewatcher/dialog/companion.json"));
+		check("мозг-ходок создан", Companion.brainId != null && level.getEntity(Companion.brainId) != null);
 		Control.execute(s, fp, "имя Алия");
 		check("имя изменено (по-русски)", Mood.name.equals("Алия"));
 		Control.execute(s, fp, "настроение 70");

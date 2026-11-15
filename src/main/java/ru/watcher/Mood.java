@@ -283,10 +283,12 @@ final class Mood {
 	static void spawn(ServerPlayer p) {
 		ServerLevel level = (ServerLevel) p.level();
 		Util.tryRun(level, p.position(), "kill @e[tag=" + TAG + "]");
+		Util.tryRun(level, p.position(), "kill @e[tag=wt_brain]");
 		Vec3 look = p.getLookAngle();
 		double len = Math.max(0.01, Math.hypot(look.x, look.z));
 		Vec3 at = p.position().add(look.x / len * 2.2, 0, look.z / len * 2.2);
 		companionId = Actors.companion(level, at, name, Actors.yawTo(at, p.position()));
+		Companion.spawnBrain(level, at);
 		spawned = true;
 		dirty = true;
 		save(level.getServer());
