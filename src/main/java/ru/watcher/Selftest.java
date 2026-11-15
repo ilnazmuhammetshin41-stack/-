@@ -225,6 +225,8 @@ final class Selftest {
 				&& Mood.cleanName("а".repeat(60)).length() == 24);
 		Control.execute(s, fp, "тат");
 		check("Татарочка вызвана", Mood.spawned && Mood.companionId != null);
+		check("Татарочка есть в мире (манекен)", Util.tryRun(level, fp.position(), "execute if entity @e[tag=" + Mood.TAG + "]"));
+		check("мозг-ходок есть в мире", Util.tryRun(level, fp.position(), "execute if entity @e[tag=wt_brain]"));
 		check("окно заданий есть", exists("/data/thewatcher/dialog/companion.json"));
 		check("мозг-ходок вызван", Companion.brainId != null);
 		Control.execute(s, fp, "имя Алия");
@@ -273,6 +275,10 @@ final class Selftest {
 		check("удар злит её", Mood.pct() < 50);
 		Mood.hit(fp);
 		check("после второго удара она гонится", Companion.chasing);
+		fp.setHealth(5.0F);
+		Util.now++;
+		Mood.tick(s, fp);
+		check("погоня заканчивается на трёх сердцах", !Companion.chasing);
 		fp.setHealth(20.0F);
 		Util.now = (Util.now / 10 + 1) * 10;
 		Mood.tick(s, fp);
@@ -309,25 +315,7 @@ final class Selftest {
 				check("команда «" + c + "» без ошибок: " + t, false);
 			}
 		}
-		afterRealTicks(60, () -> {
-			check("Татарочка появилась в мире (манекен)", Mood.find(level) != null);
-			check("мозг-ходок появился в мире", Companion.brainId != null && level.getEntity(Companion.brainId) != null);
-			Mood.setPct(50);
-			Companion.task = Companion.Task.NONE;
-			Companion.chasing = false;
-			Mood.hit(fp);
-			Mood.hit(fp);
-			for (int k = 0; k < 40; k++) {
-				Util.now++;
-				Mood.tick(s, fp);
-			}
-			fp.setHealth(5.0F);
-			for (int k = 0; k < 3; k++) {
-				Util.now++;
-				Mood.tick(s, fp);
-			}
-			check("погоня заканчивается на трёх сердцах", !Companion.chasing);
-			fp.setHealth(20.0F);
+		Util.later(300, () -> {
 			check("шлем вернулся после картинок", !fp.getItemBySlot(EquipmentSlot.HEAD).is(Items.PAPER));
 			if (System.getenv("WATCHER_TWITCH_TEST") != null) {
 				try {

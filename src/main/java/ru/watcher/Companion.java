@@ -320,6 +320,11 @@ final class Companion {
 			return;
 		}
 		ServerLevel level = (ServerLevel) p.level();
+		if (chasing && (p.getHealth() <= CALM_HEALTH || !p.isAlive() || Util.now - chaseStart > 3600)) {
+			chasing = false;
+			sound(p, "hitend");
+			say(p, "§cВсё. Хватит с тебя.");
+		}
 		Entity me = Mood.find(level);
 		if (me == null) {
 			return;
