@@ -173,45 +173,102 @@ final class Selftest {
 		// 5b. Татарочка: имя, настроение, голоса зрителей, появление со скином
 		check("скин Татарочки", exists("/assets/thewatcher/textures/entity/tatarochka.png"));
 		check("имя по умолчанию", Mood.DEFAULT_NAME.equals(Mood.name) || Mood.name != null);
-		Mood.set(50);
-		Mood.vote("+"); Mood.vote("плюс"); Mood.vote("Добрая!");
-		check("плюс делает её добрее", Mood.mood > 50);
-		double before = Mood.mood;
-		Util.now += 40;                       // новая секунда, лимит голосов сбрасывается
-		Mood.vote("-"); Mood.vote("минус"); Mood.vote("злая");
-		check("минус делает её злее", Mood.mood < before);
-		check("лишний текст не голос", !Mood.vote("привет") && !Mood.vote("+1 бонус"));
+		Mood.set(0);
+		Mood.vote("a1", "+"); Mood.vote("a2", "плюс"); Mood.vote("a3", "Добрая!");
+		check("каждый плюс даёт ровно 1", Mood.mood == 3);
+		check("доброта в процентах", Mood.pct() == 50 || Mood.pct() == 51);
 		Util.now += 40;
-		for (int k = 0; k < 40; k++) {
-			Mood.vote("+");
-		}
-		check("голоса в секунду ограничены", Mood.mood - (before - 3 * Mood.VOTE) <= Mood.MAX_VOTES_PER_SECOND * Mood.VOTE + 0.01 + 3 * Mood.VOTE);
-		Mood.set(500);
-		check("настроение не больше 100", Mood.mood == 100);
-		Mood.set(-5);
-		check("настроение не меньше 0", Mood.mood == 0);
+		Mood.vote("a1", "-"); Mood.vote("b1", "минус"); Mood.vote("b2", "злая");
+		check("каждый минус отнимает 1", Mood.mood == 0);
+		check("лишний текст не голос", !Mood.vote("a1", "привет") && !Mood.vote("a1", "+1 бонус"));
+		Util.now += 40;
+		Mood.vote("spam", "+"); Mood.vote("spam", "+"); Mood.vote("spam", "+");
+		check("один зритель не чаще раза в полсекунды", Mood.mood == 1);
+		check("табличка: команды, топ, добрый, злой", Mood.boardLines().length == 10 && Mood.boardLines()[0].contains("+")
+				&& String.join("|", Mood.boardLines()).contains("Добрый") && String.join("|", Mood.boardLines()).contains("Злой"));
+		Mood.newStream();
+		check("новый стрим обнуляет зрителей", Mood.top().isEmpty() && Mood.mood == 1);
+		Mood.set(5000);
+		check("настроение не больше 1000", Mood.mood == 1000 && Mood.pct() == 100);
+		Mood.set(-5000);
+		check("настроение не меньше -1000", Mood.mood == -1000 && Mood.pct() == 0);
 		check("метка настроения", Mood.label().equals("в ярости"));
+		check("шанс отказа злой больше, чем доброй", Companion.refuseChance() > 0.5);
+		Mood.setPct(100);
+		check("шанс отказа доброй мал, но есть", Companion.refuseChance() > 0.04 && Companion.refuseChance() < 0.1);
+		Mood.setPct(30);
+		check("шанс отказа при 30% около 40%", Companion.refuseChance() > 0.3 && Companion.refuseChance() < 0.5);
+		check("шанс отказа на 18+ при 30% около 65%", Companion.adultRefuseChance() > 0.55 && Companion.adultRefuseChance() < 0.8);
 		check("имя очищается от опасных знаков", Mood.cleanName("  Алия \"{}\\ $§ ").equals("Алия") && Mood.cleanName("").equals(Mood.DEFAULT_NAME)
 				&& Mood.cleanName("а".repeat(60)).length() == 24);
-		Control.execute(s, fp, "tat");
+		Control.execute(s, fp, "тат");
 		check("Татарочка появилась (манекен)", Mood.find(level) != null);
-		Control.execute(s, fp, "name Алия");
-		check("имя изменено", Mood.name.equals("Алия"));
-		Control.execute(s, fp, "mood 70");
-		check("mood 70", Math.round(Mood.mood) == 70);
-		Control.execute(s, fp, "mood -20");
-		check("mood -20", Math.round(Mood.mood) == 50);
-		Control.execute(s, fp, "adult on");
+		Control.execute(s, fp, "имя Алия");
+		check("имя изменено (по-русски)", Mood.name.equals("Алия"));
+		Control.execute(s, fp, "настроение 70");
+		check("настроение 70%", Mood.pct() == 70);
+		Control.execute(s, fp, "настроение -20");
+		check("настроение -20 процентных пунктов", Mood.pct() == 50);
+		Companion.forceRoll = 0.99;                       // бросок «согласилась»
+		Control.execute(s, fp, "защищай");
+		check("задание защищай принято", Companion.task == Companion.Task.PROTECT);
+		Control.execute(s, fp, "стой");
+		check("задание стой принято", Companion.task == Companion.Task.STAY);
+		Companion.forceRoll = 0.0;                        // бросок «отказалась»
+		Control.execute(s, fp, "иди");
+		check("«иди» всегда выполняется", Companion.task == Companion.Task.NONE);
+		Control.execute(s, fp, "готовь");
+		check("отказ от задания", Companion.task == Companion.Task.NONE);
+		Companion.forceRoll = 0.99;
+		Companion.food = 0;
+		Control.execute(s, fp, "готовь");
+		check("без еды готовить нельзя", Companion.task == Companion.Task.NONE);
+		Companion.food = 2;
+		Control.execute(s, fp, "готовь");
+		check("с едой готовит", Companion.task == Companion.Task.COOK);
+		Control.execute(s, fp, "иди");
+		Control.execute(s, fp, "свети");
+		check("свети включается", Companion.light);
+		Control.execute(s, fp, "не-свети");
+		check("не-свети выключается", !Companion.light);
+		Companion.forceRoll = 0.0;
+		Control.execute(s, fp, "18 вкл");
+		check("на 18+ может отказать", !Mood.adult);
+		Companion.forceRoll = 0.99;
+		Control.execute(s, fp, "18 вкл");
 		check("18+ включается", Mood.adult);
-		Control.execute(s, fp, "adult off");
+		Control.execute(s, fp, "18 выкл");
+		check("18+ выключается", !Mood.adult);
+		Companion.forceRoll = null;
+		String vr = Control.execute(s, fp, "time set day");
+		check("обычная команда Майнкрафта с «!»", vr != null && !vr.contains("Не знаю"));
+		Control.execute(s, fp, "стрим");
+		Mood.setPct(50);
+		Companion.task = Companion.Task.NONE;
 		Mood.hit(fp);
-		check("удар злит её", Mood.mood < 50);
-		Mood.tick(s, fp);
-		Util.now += 20;
-		Mood.add(1);
+		check("удар злит её", Mood.pct() < 50);
+		Mood.hit(fp);
+		check("после второго удара она гонится", Companion.chasing);
+		for (int k = 0; k < 40; k++) {
+			Util.now++;
+			Mood.tick(s, fp);
+		}
+		fp.setHealth(5.0F);
+		for (int k = 0; k < 3; k++) {
+			Util.now++;
+			Mood.tick(s, fp);
+		}
+		check("погоня заканчивается на трёх сердцах", !Companion.chasing);
+		fp.setHealth(20.0F);
 		Util.now = (Util.now / 10 + 1) * 10;
 		Mood.tick(s, fp);
-		Control.execute(s, fp, "name Татарочка");
+		Control.execute(s, fp, "имя Татарочка");
+		check("ПКМ с факелами отдаёт их", Companion.interact(fp, new net.minecraft.world.item.ItemStack(Items.TORCH, 5)) && Companion.torches >= 5);
+		for (String nm : new String[] {"clip0", "angry1", "agree1", "hello", "hitend", "refuse18a", "accept18"}) {
+			if (!nm.equals("clip0")) {
+				check("голос " + nm, exists("/assets/thewatcher/sounds/tat/" + nm + ".ogg"));
+			}
+		}
 
 		// 6. Скримеры и команды (только для владельца)
 		Scare.phone(fp);
@@ -229,7 +286,7 @@ final class Selftest {
 		}
 		String[] cmds = {"help", "status", "challenge", "gear", "mood", "tat", "event", "event footsteps", "whisper", "whisper ruslan", "whisper 3",
 				"voice S3_01", "voice NO_DIE", "fx roar", "fx phone", "heart 0.5 1", "scare phone", "scare face", "scare beer", "scare figure",
-				"scare random", "turn", "nonsense"};
+				"scare random", "turn", "nonsense", "стрим", "статус", "помощь", "имя", "настроение", "18 выкл"};
 		for (String c : cmds) {
 			try {
 				String r = Control.execute(s, fp, c);

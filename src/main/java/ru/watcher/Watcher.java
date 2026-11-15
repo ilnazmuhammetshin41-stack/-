@@ -8,6 +8,8 @@ import net.fabricmc.fabric.api.entity.FakePlayer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.server.MinecraftServer;
@@ -78,10 +80,19 @@ public class Watcher implements ModInitializer {
 			return InteractionResult.PASS;
 		});
 
+		// ПКМ по Татарочке: отдать предмет из руки (факелы, еда, цветы, алмаз) или узнать её состояние
+		UseEntityCallback.EVENT.register((player, level, hand, entity, hit) -> {
+			if (level instanceof ServerLevel && player instanceof ServerPlayer sp && hand == InteractionHand.MAIN_HAND
+					&& entity.entityTags().contains(Mood.TAG) && Companion.interact(sp, sp.getItemInHand(hand))) {
+				return InteractionResult.SUCCESS;
+			}
+			return InteractionResult.PASS;
+		});
+
 		// ответы на вопросы челленджа в обычном чате игры (число алмазов и минут), «!команда» работает как раньше
 		ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, params) -> {
 			String text = message.decoratedContent().getString().trim();
-			if (Mood.vote(text)) {
+			if (Mood.vote(sender.getName().getString(), text)) {
 				return true;
 			}
 			if (Challenge.waiting() && !text.startsWith("!") && (Challenge.number(text) != null || Challenge.noLimit(text)
@@ -108,7 +119,7 @@ public class Watcher implements ModInitializer {
 
 	/** Сообщение из Twitch: действует только команда владельца канала с «!». Остальные зрители ничего не меняют. */
 	static void onChat(MinecraftServer server, TwitchChat.ChatMessage m) {
-		if (Mood.vote(m.text())) {
+		if (Mood.vote(m.user(), m.text())) {
 			return;                       // «+» и «-» от любого зрителя двигают настроение Татарочки
 		}
 		if (accepts(m)) {

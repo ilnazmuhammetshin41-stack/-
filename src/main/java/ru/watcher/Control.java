@@ -11,12 +11,15 @@ import net.minecraft.server.level.ServerPlayer;
 final class Control {
 
 	static final String HELP = String.join("\n",
-			"§6Алмазный челлендж. Команды: /challenge, /gear, /scare ... (или /wt команда, или !команда в чате Twitch, только владелец)",
-			"§etat §f появится   §etat name §fИмя / §ename §fИмя   §emood §f[70 | +10 | -10]   §eadult §fon|off (18+)\n§echallenge §f(статус)   §echallenge restart §f новый челлендж   §echallenge stop §f остановить   §echallenge set §fалмазы минуты   §egear §f выдать снаряжение снова",
-			"§escare §fphone | face | beer | figure | turn | random   §ewhisper §f[1..6 | ruslan]   §evoice §fID   §efx §fимя   §eevent §f[имя]   §eheart §f0..1",
-			"§7Ответы на вопросы (число алмазов и минут) пиши в чат; из Twitch то же с «!», например !64");
+			"§6Команды пишет только владелец: в чате Twitch с «!» (например !имя Алия), в игре тоже «!» или со слэшем.",
+			"§eтат §f позвать   §eимя §fИмя   §eнастроение §f[70 | +10 | -10] (проценты)   §e18 §fвкл|выкл   §eстрим §f новый стрим (табличка с нуля)",
+			"§eстой  защищай  готовь  ешь  копай  иди  свети  не-свети §f задания Татарочке (ей можно отдать факелы и еду: ПКМ с предметом)",
+			"§eчеллендж §f(статус)   §eчеллендж заново  стоп  задать §fалмазы минуты   §eэкип §f снаряжение",
+			"§eскример §fтелефон|лицо|пиво|фигура|обернись|любой   §eшёпот §f[1..6|руслан]   §eголос §fID   §eзвук §fимя   §eсобытие §f[имя]   §eсердце §f0..1",
+			"§7Любая обычная команда Майнкрафта тоже работает с «!» вместо слэша: !give @s diamond 5, !time set day, !tp @s 0 100 0",
+			"§7Ответы на вопросы челленджа (число алмазов и минут) пиши в чат; из Twitch то же с «!», например !64. Зрители пишут просто + или -");
 
-	private static final java.util.Set<String> QUIET = java.util.Set.of("event", "fx", "voice", "whisper", "scare", "turn", "heart", "gear", "adult");
+	private static final java.util.Set<String> QUIET = java.util.Set.of("event", "fx", "voice", "whisper", "scare", "turn", "heart", "gear", "adult", "stream");
 
 	private Control() {}
 
@@ -29,11 +32,35 @@ final class Control {
 		return !QUIET.contains(first) || res.contains("Нет такого") || res.contains("Есть:") || res.contains("Пример");
 	}
 
+	/** Русские названия команд и их английские двойники (подсказки Tab и старые привычки остаются). */
+	private static final java.util.Map<String, String> ALIAS = java.util.Map.ofEntries(
+			java.util.Map.entry("помощь", "help"), java.util.Map.entry("статус", "status"), java.util.Map.entry("челлендж", "challenge"),
+			java.util.Map.entry("экип", "gear"), java.util.Map.entry("снаряжение", "gear"), java.util.Map.entry("тат", "tat"),
+			java.util.Map.entry("татарочка", "tat"), java.util.Map.entry("позвать", "tat"), java.util.Map.entry("имя", "name"),
+			java.util.Map.entry("настроение", "mood"), java.util.Map.entry("18", "adult"), java.util.Map.entry("скример", "scare"),
+			java.util.Map.entry("шёпот", "whisper"), java.util.Map.entry("шепот", "whisper"), java.util.Map.entry("голос", "voice"),
+			java.util.Map.entry("звук", "fx"), java.util.Map.entry("событие", "event"), java.util.Map.entry("сердце", "heart"),
+			java.util.Map.entry("обернись", "turn"), java.util.Map.entry("стрим", "stream"));
+	private static final java.util.Map<String, String> SUB = java.util.Map.ofEntries(
+			java.util.Map.entry("заново", "restart"), java.util.Map.entry("новый", "restart"), java.util.Map.entry("стоп", "stop"),
+			java.util.Map.entry("задать", "set"), java.util.Map.entry("телефон", "phone"), java.util.Map.entry("лицо", "face"),
+			java.util.Map.entry("пиво", "beer"), java.util.Map.entry("фигура", "figure"), java.util.Map.entry("любой", "random"),
+			java.util.Map.entry("руслан", "ruslan"), java.util.Map.entry("вкл", "on"), java.util.Map.entry("выкл", "off"));
+
 	static String execute(MinecraftServer server, ServerPlayer p, String body) {
-		String[] parts = body.trim().split("\\s+");
+		body = body.trim();
+		if (body.startsWith("/")) {
+			body = body.substring(1).trim();
+		}
+		String[] parts = body.split("\\s+");
 		String cmd = parts[0].toLowerCase(Locale.ROOT);
+		cmd = ALIAS.getOrDefault(cmd, cmd);
+		if (parts.length > 1) {
+			parts[1] = SUB.getOrDefault(parts[1].toLowerCase(Locale.ROOT), parts[1]);
+		}
 		String a1 = parts.length > 1 ? parts[1].toLowerCase(Locale.ROOT) : "";
 		String a2 = parts.length > 2 ? parts[2].toLowerCase(Locale.ROOT) : "";
+		final String full = body;
 		// ответ на вопрос челленджа: число или «нет», например !64 из Twitch
 		if (Challenge.waiting() && (Challenge.number(body) != null || Challenge.noLimit(body))) {
 			String r = Challenge.answer(p, body);
@@ -94,7 +121,7 @@ final class Control {
 			}
 			case "mood" -> {
 				if (a1.isEmpty()) {
-					return Mood.name + ": " + Mood.label() + ", настроение " + (int) Math.round(Mood.mood) + " из 100";
+					return Mood.name + ": " + Mood.label() + ", доброта " + Mood.pct() + "%";
 				}
 				try {
 					double v = Double.parseDouble(a1.replace(',', '.'));
@@ -104,13 +131,12 @@ final class Control {
 						Mood.set(v);
 					}
 				} catch (NumberFormatException e) {
-					return "mood 70 (поставить), mood +10 или mood -10 (изменить)";
+					return "настроение 70 (поставить в процентах), настроение +10 или -10 (изменить)";
 				}
 				return Mood.name + ": " + Mood.label() + ", " + (int) Math.round(Mood.mood) + " из 100";
 			}
 			case "adult" -> {
-				Mood.adult = a1.equals("on") || a1.equals("вкл") || a1.equals("1");
-				return "18+ " + (Mood.adult ? "включено" : "выключено");
+				return Companion.setAdult(p, a1.equals("on") || a1.equals("1"));
 			}
 			case "gear" -> {
 				Challenge.giveGear(p);
@@ -172,8 +198,30 @@ final class Control {
 				Heart.force(Math.max(0, Math.min(1, v)), parseInt(a2, 20));
 				return "Сердцебиение " + v;
 			}
+			case "stream" -> {
+				Mood.newStream();
+				return "Новый стрим №" + Mood.streamNo + ": табличка зрителей с нуля";
+			}
+			case "light", "свети" -> {
+				return Companion.setLight(p, true);
+			}
+			case "unlight", "не-свети", "несвети" -> {
+				return Companion.setLight(p, false);
+			}
+			case "task", "задание" -> {
+				Companion.Task t = Companion.parseTask(a1);
+				return t == null ? "Задания: стой, защищай, готовь, ешь, копай, иди" : Companion.assign(p, t);
+			}
 			default -> {
-				return "Не знаю «" + cmd + "». /wt help";
+				Companion.Task t = Companion.parseTask(cmd);
+				if (t != null) {
+					return Companion.assign(p, t);
+				}
+				// любая обычная команда Майнкрафта: «!give @s diamond 5» работает как «/give @s diamond 5» от лица игрока
+				if (server.getCommands().getDispatcher().getRoot().getChild(cmd) != null) {
+					return Util.tryAs(p, full) ? "" : "Команда не сработала: /" + full;
+				}
+				return "Не знаю «" + cmd + "». !помощь";
 			}
 		}
 	}
